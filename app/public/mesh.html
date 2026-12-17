@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07090f">
+  <title>Acesso à Rede Privada · Watch Party</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/mesh.js"></script>
+</head>
+<body class="home">
+  <main class="card mesh-card">
+    <h1 class="brand"><img src="/static/icon.svg" alt="" width="36" height="36">Rede Privada (Headscale)</h1>
+    <p class="muted small">Peça acesso ao anfitrião para conectar seu celular ou computador diretamente ao servidor Watch Party fora da rede local.</p>
+
+    <form id="mesh-form" class="form">
+      <label for="mesh-name">Seu nome</label>
+      <input id="mesh-name" maxlength="40" placeholder="Ex.: Lucas" required>
+
+      <label for="mesh-device">Seu dispositivo</label>
+      <select id="mesh-device">
+        <option value="android">Android</option>
+        <option value="ios">iPhone / iPad (iOS)</option>
+        <option value="windows">Windows</option>
+        <option value="linux">Linux</option>
+        <option value="macos">macOS</option>
+      </select>
+
+      <label for="mesh-note">Recado (opcional)</label>
+      <input id="mesh-note" maxlength="140" placeholder="Ex.: Vim assistir filme hoje">
+
+      <button type="submit">Solicitar acesso</button>
+      <p id="mesh-error" class="error" hidden></p>
+    </form>
+
+    <section id="mesh-waiting" class="mesh-box" hidden>
+      <p class="notice" role="status">Solicitação enviada! Aguardando o anfitrião aceitar…</p>
+      <p class="muted small">Mantenha esta página aberta. Assim que o anfitrião clicar em Aceitar, sua chave de conexão aparece aqui automaticamente.</p>
+      <button id="mesh-cancel" type="button" class="secondary">Enviar outra solicitação</button>
+    </section>
+
+    <section id="mesh-approved" class="mesh-box" hidden>
+      <p class="notice" role="status">Acesso aprovado!</p>
+      <p class="muted small">Siga o passo abaixo no seu dispositivo usando o aplicativo gratuito Tailscale:</p>
+      <pre id="mesh-command" class="mesh-code"></pre>
+      <div class="row-actions">
+        <button id="mesh-copy-cmd" type="button">Copiar comando / instruções</button>
+        <button id="mesh-copy-key" type="button" class="secondary">Copiar só a chave</button>
+      </div>
+      <p id="mesh-expires" class="muted small"></p>
+    </section>
+
+    <section id="mesh-rejected" class="mesh-box" hidden>
+      <p class="error">Sua solicitação foi recusada pelo anfitrião.</p>
+      <button id="mesh-retry" type="button" class="secondary">Tentar novamente</button>
+    </section>
+
+    <p class="muted small lang-row"><span data-lang-switch></span></p>
+  </main>
+</body>
+</html>

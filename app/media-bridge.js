@@ -12,10 +12,11 @@ const normalizeRelativePath = (rawPath) => {
   return segments.map((s) => encodeURIComponent(decodeURIComponent(s))).join('/');
 };
 
-export const parseWebDavPropfind = (xml, currentHref = '/') => {
+export const parseWebDavPropfind = (xml, currentHref = '/', basePath = '') => {
   if (typeof xml !== 'string') return [];
   const items = [];
   const normCurrent = currentHref.replace(/\/+$/, '');
+  const normBase = basePath.replace(/\/+$/, '');
   const responseRe = /<(?:\w+:)?response\b[^>]*>([\s\S]*?)<\/(?:\w+:)?response>/gi;
   let match;
   while ((match = responseRe.exec(xml)) !== null) {
@@ -31,8 +32,15 @@ export const parseWebDavPropfind = (xml, currentHref = '/') => {
     if (!leaf) continue;
     if (!isCollection && !PLAYABLE_EXT_RE.test(leaf)) continue;
 
+    let relId = normHref;
+    if (normBase && relId.startsWith(`${normBase}/`)) {
+      relId = relId.slice(normBase.length + 1);
+    } else {
+      relId = relId.replace(/^\/+/, '');
+    }
+
     items.push({
-      id: href,
+      id: relId,
       name: leaf,
       type: isCollection ? 'folder' : 'video',
     });
@@ -135,7 +143,7 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
       });
       if (!res.ok) return { ok: false, status: 502, error: 'Não foi possível listar o servidor WebDAV/Nextcloud.' };
       const xml = await res.text();
-      return { ok: true, items: parseWebDavPropfind(xml, new URL(targetUrl).pathname) };
+      return { ok: true, items: parseWebDavPropfind(xml, new URL(targetUrl).pathname, new URL(source.baseUrl).pathname) };
     }
 
     return { ok: false, status: 400, error: 'Listagem não disponível para este tipo de fonte.' };

@@ -25,6 +25,7 @@ import { api, copyText } from '/static/ui.js';
 import { mountButtonFeedback } from '/static/button-fx.js';
 import { mountShortcuts } from '/static/shortcuts.js';
 import { mountWatchParty } from '/static/watchparty.js';
+import { mountBridgeExplorer } from '/static/bridge-ui.js';
 
 translatePage();
 mountLanguageSwitch();
@@ -919,6 +920,17 @@ function applyMetadata() {
         unlockBtn: $('wp-unlock'),
       },
     });
+    if (isHost) {
+      mountBridgeExplorer({
+        openBtn: $('wp-bridge-open'),
+        dialog: $('bridge-dialog'),
+        toast,
+        onPickMedia: ({ url, title, mode }) => {
+          if (mode === 'queue') watchPartyHandle?.queueMedia(url, title);
+          else watchPartyHandle?.loadMedia(url, title);
+        },
+      });
+    }
   }
   const input = $('chat-input');
   const blocked = !meta.chat && !isHost;

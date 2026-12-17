@@ -179,9 +179,47 @@
             <button id="wp-load" type="button">Carregar</button>
             <button id="wp-queue-add" type="button" class="secondary">Adicionar à fila</button>
             <button id="wp-next" type="button" class="secondary" disabled>Próximo</button>
+            <button id="wp-bridge-open" type="button" class="secondary" hidden>Minha Mídia</button>
           </div>
           <ul id="wp-queue" class="wp-queue" aria-label="Fila de vídeos"></ul>
         </section>
+
+        <dialog id="bridge-dialog" class="dialog bridge-dialog" aria-labelledby="bridge-title">
+          <div class="dialog-head">
+            <h2 id="bridge-title">Minha Mídia (Jellyfin / Nextcloud)</h2>
+            <button id="bridge-close" type="button" class="round" aria-label="Fechar">✕</button>
+          </div>
+          <p class="muted small">Suas credenciais ficam só no servidor. Seus amigos no PC ou celular assistem sincronizados sem precisar criar conta.</p>
+          <form id="bridge-form" class="form bridge-form">
+            <div class="bridge-row">
+              <select id="bridge-kind" aria-label="Tipo de fonte">
+                <option value="jellyfin">Jellyfin</option>
+                <option value="webdav">Nextcloud / WebDAV</option>
+                <option value="http">Servidor HTTP</option>
+              </select>
+              <input id="bridge-label" maxlength="60" placeholder="Nome (ex.: Meu Jellyfin)" required>
+            </div>
+            <input id="bridge-url" type="url" placeholder="https://jellyfin.seudominio.com ou http://192.168.0.10:8096" required>
+            <div id="bridge-token-row">
+              <input id="bridge-token" type="password" placeholder="API Key do Jellyfin" autocomplete="off">
+            </div>
+            <div id="bridge-auth-row" class="bridge-row" hidden>
+              <input id="bridge-user" placeholder="Usuário" autocomplete="off">
+              <input id="bridge-pass" type="password" placeholder="Senha de aplicativo" autocomplete="off">
+            </div>
+            <button type="submit">Conectar fonte</button>
+          </form>
+          <p id="bridge-error" class="error" hidden></p>
+          <h3 class="bridge-sub">Fontes conectadas</h3>
+          <ul id="bridge-sources" class="bridge-list"></ul>
+          <div id="bridge-browser" class="bridge-browser" hidden>
+            <div class="bridge-browser-head">
+              <button id="bridge-back" type="button" class="secondary" hidden>← Voltar</button>
+              <span id="bridge-breadcrumb" class="muted small"></span>
+            </div>
+            <ul id="bridge-items" class="bridge-list"></ul>
+          </div>
+        </dialog>
         <video id="video" playsinline autoplay muted></video>
         <video id="pip" class="pip pip-br pip-m" playsinline autoplay muted hidden></video>
         <!-- Ninguém transmitindo (sala só de voz): quem está na sala, com destaque para quem fala -->

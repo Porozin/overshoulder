@@ -29,6 +29,7 @@
         <button type="button" data-page="salas"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Salas fixas</button>
         <button type="button" data-page="transmissores"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>Transmissores</button>
         <button type="button" data-page="convites"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2 21a8 8 0 0 1 13.5-5.8M19 14v6M16 17h6"/></svg>Convidar transmissor</button>
+        <button type="button" data-page="mesh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v5M12 12.5l-5.2 4.8M12 12.5l5.2 4.8"/></svg>Rede Mesh</button>
         <button type="button" data-page="avancado"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.6 2.6l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Avançado</button>
         <button type="button" data-page="sobre"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>Sobre</button>
       </nav>
@@ -230,6 +231,39 @@
           <dt>Caddy</dt>
           <dd>HTTPS automático · Apache 2.0</dd>
         </dl>
+      </section>
+      <section id="mesh" class="admin-page" hidden>
+        <h1>Rede Mesh (Headscale)</h1>
+        <p class="muted small">Permita que amigos fora da sua rede (no celular Android/iOS ou PC Linux/Windows) acessem seu servidor com segurança via WireGuard.</p>
+        <p id="mesh-admin-status" class="notice"></p>
+        <div class="row-actions">
+          <button type="button" id="mesh-copy-link" class="secondary">Copiar link de solicitação (/mesh)</button>
+          <button type="button" id="mesh-refresh" class="secondary">Atualizar</button>
+        </div>
+        <p id="mesh-admin-error" class="error" hidden></p>
+
+        <h2>Solicitações pendentes</h2>
+        <ul id="mesh-requests" class="list"></ul>
+
+        <h2>Gerar chave de convite direta</h2>
+        <form id="mesh-invite-form" class="form">
+          <label for="mesh-ttl">Validade</label>
+          <select id="mesh-ttl">
+            <option value="1">1 hora</option>
+            <option value="24" selected>24 horas</option>
+            <option value="168">7 dias</option>
+          </select>
+          <label class="check"><input id="mesh-reusable" type="checkbox"> Reutilizável (vários dispositivos)</label>
+          <button type="submit">Gerar chave Headscale</button>
+        </form>
+        <div id="mesh-invite-out" class="mesh-box" hidden>
+          <p class="muted small">Instruções de conexão (Linux / Windows / Android / iOS):</p>
+          <pre id="mesh-invite-cmd" class="mesh-code"></pre>
+          <button type="button" id="mesh-invite-copy" class="secondary">Copiar instruções</button>
+        </div>
+
+        <h2>Dispositivos conectados</h2>
+        <ul id="mesh-nodes" class="list"></ul>
       </section>
     </main>
   </div>

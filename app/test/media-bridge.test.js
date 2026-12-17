@@ -79,11 +79,13 @@ test('parseWebDavPropfind extrai pastas e vídeos do Nextcloud e resolveStreamRe
     </d:response>
   </d:multistatus>`;
 
-  const items = parseWebDavPropfind(xml, '/remote.php/dav/files/wally/Filmes/');
+  const items = parseWebDavPropfind(xml, '/remote.php/dav/files/wally/Filmes/', '/remote.php/dav/files/wally');
   assert.equal(items.length, 2);
   assert.equal(items[0].name, 'Anime');
+  assert.equal(items[0].id, 'Filmes/Anime');
   assert.equal(items[0].type, 'folder');
   assert.equal(items[1].name, 'episodio01.mp4');
+  assert.equal(items[1].id, 'Filmes/episodio01.mp4');
   assert.equal(items[1].type, 'video');
 
   const bridge = createMediaBridge();

@@ -2,7 +2,7 @@ import { lang, t, translatePage } from '/static/i18n.js';
 import { recordingWarning } from '/static/recorder.js';
 import { MANY_PEOPLE, QUALITIES, QUALITY_LABELS, bandwidth } from '/static/quality.js';
 import { getFixedKey as getKey, randomKey, setFixedKey as setKey } from '/static/rooms-local.js';
-import { $, api, busy, showError } from '/static/ui.js';
+import { $, api, busy, copyText, showError } from '/static/ui.js';
 
 translatePage();
 
@@ -515,4 +515,109 @@ $('fixed-form').addEventListener('submit', (e) => {
   });
 });
 
-await Promise.all([loadUsers(), loadInvites(), loadFixedRooms()]);
+// --- Rede Mesh (Headscale) ---------------------------------------------------
+
+const loadMesh = async () => {
+  $('mesh-admin-error').hidden = true;
+  try {
+    const data = await api('/api/admin/mesh/status');
+    $('mesh-admin-status').textContent = data.configured
+      ? t('Headscale conectado e pronto para aprovar dispositivos.')
+      : t('Headscale ainda não configurado. Suba com docker-compose.headscale.yml e defina HEADSCALE_API_KEY.');
+
+    const pending = (data.requests ?? []).filter((r) => r.status === 'pending');
+    if (!pending.length) {
+      $('mesh-requests').replaceChildren(el('li', { className: 'muted small', textContent: t('Nenhuma solicitação pendente.') }));
+    } else {
+      $('mesh-requests').replaceChildren(
+        ...pending.map((r) => {
+          const actions = el('div', { className: 'actions' });
+          const acceptBtn = el('button', { type: 'button', textContent: t('Aceitar') });
+          acceptBtn.addEventListener('click', async () => {
+            acceptBtn.disabled = true;
+            try {
+              await api('/api/admin/mesh/requests/decide', { requestId: r.id, approve: true });
+              await loadMesh();
+            } catch (err) {
+              showError($('mesh-admin-error'), err);
+            } finally {
+              acceptBtn.disabled = false;
+            }
+          });
+          const rejectBtn = el('button', { type: 'button', className: 'danger', textContent: t('Recusar') });
+          rejectBtn.addEventListener('click', async () => {
+            rejectBtn.disabled = true;
+            try {
+              await api('/api/admin/mesh/requests/decide', { requestId: r.id, approve: false });
+              await loadMesh();
+            } catch (err) {
+              showError($('mesh-admin-error'), err);
+            } finally {
+              rejectBtn.disabled = false;
+            }
+          });
+          actions.append(acceptBtn, rejectBtn);
+          const metaText = [r.device, r.note].filter(Boolean).join(' · ');
+          return el('li', {}, el('div', {}, el('b', { textContent: r.name }), el('span', { className: 'muted small', textContent: ` · ${metaText}` })), actions);
+        }),
+      );
+    }
+
+    const nodes = data.nodes ?? [];
+    if (!nodes.length) {
+      $('mesh-nodes').replaceChildren(el('li', { className: 'muted small', textContent: t('Nenhum dispositivo conectado.') }));
+    } else {
+      $('mesh-nodes').replaceChildren(
+        ...nodes.map((n) => {
+          const ips = (n.ipAddresses ?? []).join(', ');
+          const badge = n.online ? t('online') : t('offline');
+          return el('li', {}, el('div', {}, el('b', { textContent: n.name }), el('span', { className: 'muted small', textContent: ` · ${badge}${ips ? ` · ${ips}` : ''}` })));
+        }),
+      );
+    }
+  } catch (err) {
+    showError($('mesh-admin-error'), err);
+  }
+};
+
+$('mesh-copy-link').addEventListener('click', async (e) => {
+  await copyText(`${location.origin}/mesh`);
+  e.target.textContent = t('Copiado!');
+  setTimeout(() => { e.target.textContent = t('Copiar link de solicitação (/mesh)'); }, 1800);
+});
+
+$('mesh-refresh').addEventListener('click', () => loadMesh());
+
+$('mesh-invite-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  $('mesh-admin-error').hidden = true;
+  busy(e.target, async () => {
+    try {
+      const { invite } = await api('/api/admin/mesh/invites', {
+        ttlHours: Number($('mesh-ttl').value),
+        reusable: $('mesh-reusable').checked,
+      });
+      const text = [
+        `Chave: ${invite.key}`,
+        `Linux:   ${invite.commands.linux}`,
+        `Windows: ${invite.commands.windows}`,
+        `Android: ${invite.commands.android}`,
+        `iOS:     ${invite.commands.ios}`,
+      ].join('\n');
+      $('mesh-invite-cmd').textContent = text;
+      $('mesh-invite-out').hidden = false;
+    } catch (err) {
+      showError($('mesh-admin-error'), err);
+    }
+  });
+});
+
+$('mesh-invite-copy').addEventListener('click', async (e) => {
+  const text = $('mesh-invite-cmd').textContent;
+  if (!text) return;
+  await copyText(text);
+  e.target.textContent = t('Copiado!');
+  setTimeout(() => { e.target.textContent = t('Copiar instruções'); }, 1800);
+});
+
+await Promise.all([loadUsers(), loadInvites(), loadFixedRooms(), loadMesh()]);

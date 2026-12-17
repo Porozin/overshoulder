@@ -96,6 +96,7 @@ const PAGES = {
   '/reset': 'reset.html',
   '/new-password': 'newpassword.html',
   '/mobile': 'mobile.html',
+  '/mesh': 'mesh.html',
 };
 // Endereços antigos, em português: redirecionam para os novos. O que vem depois do # (chave da sala,
 // código do convite, token de redefinição) o navegador mantém sozinho no redirecionamento.

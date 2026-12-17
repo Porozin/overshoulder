@@ -26,6 +26,14 @@ test('parseMediaUrl aceita vídeos diretos MP4/WebM HTTPS e rejeita esquemas per
   assert.equal(hls.ok, true);
   assert.equal(hls.media.provider, 'hls');
 
+  const bridge = parseMediaUrl('bridge://a1b2c3d4e5f60718/Filmes/clip.mp4');
+  assert.equal(bridge.ok, true);
+  assert.equal(bridge.media.provider, 'bridge');
+  assert.equal(bridge.media.mediaId, 'a1b2c3d4e5f60718');
+
+  const badBridge = parseMediaUrl('bridge://a1b2c3d4e5f60718/../etc/passwd');
+  assert.equal(badBridge.ok, false);
+
   for (const bad of [
     'javascript:alert(1)',
     'data:text/html,<script>alert(1)</script>',

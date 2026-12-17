@@ -81,6 +81,8 @@ Gerencia fontes de mídia autenticadas **somente no servidor** (sem nunca expor 
 - `POST /api/bridge/sources/delete` — Remove uma fonte.
 - `POST /api/bridge/browse` — Navega pastas/filmes da fonte.
 - `GET /api/bridge/stream?token=...&sourceId=...&item=...` — Proxy HTTP Range (`206 Partial Content`) validado pelo token da sala LiveKit para Android, iOS, Linux e Windows.
+- **URI compartilhada sem token (`bridge://<sourceId>/<item>`):** armazenada no estado da Watch Party; cada espectador resolve localmente com o **próprio** token LiveKit, impedindo vazamento do token do anfitrião ou das credenciais do Jellyfin/Nextcloud.
+- **Interface:** `app/public/bridge-ui.js` (`mountBridgeExplorer`) acessível pelo botão **Minha Mídia** dentro da sala `watchparty`.
 
 ---
 
@@ -98,3 +100,4 @@ Integra o servidor [Headscale](https://github.com/juanfont/headscale) embutido (
 - `POST /api/admin/mesh/requests/decide` — Aceita ou recusa solicitação externa (admin).
 - `POST /api/mesh/request` — Convidado solicita entrada na rede mesh (com rate-limit).
 - `POST /api/mesh/poll` — Convidado consulta aprovação usando `requestId + secret`.
+- **Páginas UI:** `/mesh` (`app/public/mesh.html` + `mesh.js`) para convidados solicitarem acesso e receberem a chave automaticamente ao serem aprovados; aba **Rede Mesh** em `/admin` (`admin.html` + `admin.js`) para aprovar/recusar, gerar convites e ver dispositivos online.

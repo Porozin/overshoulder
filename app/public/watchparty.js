@@ -106,6 +106,18 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     }
   };
 
+  const isPlayableProvider = (provider) => provider === 'html5' || provider === 'bridge';
+
+  const resolvePlaybackUrl = (current) => {
+    if (!current) return null;
+    if (current.provider === 'bridge') {
+      const sourceId = current.mediaId;
+      const item = current.bridgeItem || current.url.slice(`bridge://${sourceId}/`.length);
+      return `${location.origin}/api/bridge/stream?token=${encodeURIComponent(token)}&sourceId=${encodeURIComponent(sourceId)}&item=${encodeURIComponent(item)}`;
+    }
+    return current.url;
+  };
+
   const renderControls = () => {
     const editable = canControl();
     if (urlInput) urlInput.disabled = !editable;
@@ -122,7 +134,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     if (statusEl) {
       if (!snapshot?.current) {
         statusEl.textContent = t('Aguardando vídeo');
-      } else if (snapshot.current.provider !== 'html5') {
+      } else if (!isPlayableProvider(snapshot.current.provider)) {
         statusEl.textContent = t('Provedor em breve (use MP4/WebM por enquanto)');
       } else {
         statusEl.textContent = snapshot.playback.state === 'playing' ? t('Sincronizado · Tocando') : t('Sincronizado · Pausado');
@@ -135,7 +147,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     if (typeof url !== 'string') return false;
     try {
       const u = new URL(url);
-      return u.protocol === 'https:' || (u.protocol === 'http:' && location.protocol === 'http:');
+      return u.protocol === 'https:' || u.protocol === 'bridge:' || (u.protocol === 'http:' && location.protocol === 'http:');
     } catch {
       return false;
     }
@@ -152,15 +164,16 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     renderControls();
 
     const current = snapshot.current;
-    if (!current || current.provider !== 'html5') {
+    if (!current || !isPlayableProvider(current.provider)) {
       withRemoteGuard(() => player.load(null));
       return;
     }
 
+    const resolvedUrl = resolvePlaybackUrl(current);
     const expectedSec = projectPosition(snapshot.playback, getServerNow());
     withRemoteGuard(() => {
       if (prevUrl !== current.url) {
-        player.load(current, expectedSec);
+        player.load({ ...current, url: resolvedUrl }, expectedSec);
       } else {
         const correction = decideSyncCorrection(
           player.getCurrentTime(),
@@ -209,7 +222,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
 
   // Loop periódico de correção suave de drift
   driftTimer = setInterval(() => {
-    if (!snapshot?.current || snapshot.current.provider !== 'html5') return;
+    if (!snapshot?.current || !isPlayableProvider(snapshot.current.provider)) return;
     if (isApplyingRemote || (unlockBtn && !unlockBtn.hidden)) return;
     const expectedSec = projectPosition(snapshot.playback, getServerNow());
     const correction = decideSyncCorrection(
@@ -273,6 +286,8 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   })();
 
   return {
+    loadMedia: (url, title) => dispatchAction('load', { url, title, autoplay: true }),
+    queueMedia: (url, title) => dispatchAction('queueAdd', { url, title }),
     destroy() {
       window.removeEventListener('message', onDesktopMessage);
       clearInterval(driftTimer);

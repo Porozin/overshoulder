@@ -1272,3 +1272,18 @@ button.round.fx-off .icon, button.mute-toggle.fx-off .icon { animation: fx-settl
   .wp-controls input { min-width: 100%; }
   .wp-controls button { flex: 1; min-height: 40px; }
 }
+
+/* --- Media Bridge Explorer & Rede Mesh (Headscale) --- */
+.bridge-dialog { max-width: 580px; width: calc(100% - 24px); }
+.bridge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.bridge-row > * { flex: 1; min-width: 150px; }
+.bridge-sub { margin: 14px 0 6px; font-size: .95rem; }
+.bridge-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+.bridge-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); }
+.bridge-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bridge-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.bridge-browser { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.bridge-browser-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mesh-card { max-width: 520px; width: 100%; }
+.mesh-box { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.mesh-code { margin: 0; padding: 12px; border-radius: 10px; background: #05070c; border: 1px solid rgba(34, 211, 238, .28); color: var(--accent-2); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }

@@ -69,6 +69,29 @@ export const parseMediaUrl = (rawUrl, { allowHttpLocal = false } = {}) => {
     return { ok: false, error: 'URL não pode conter credenciais.' };
   }
 
+  if (parsed.protocol === 'bridge:') {
+    const sourceId = parsed.hostname;
+    const rawItem = trimmed.slice(`bridge://${sourceId}/`.length);
+    if (!/^[a-f0-9]{16}$/i.test(sourceId) || !rawItem) {
+      return { ok: false, error: 'URL de mídia inválida.' };
+    }
+    const decodedSegments = rawItem.split('/').map((seg) => {
+      try { return decodeURIComponent(seg); } catch { return '..'; }
+    });
+    if (decodedSegments.some((s) => !s || s === '.' || s === '..')) {
+      return { ok: false, error: 'URL de mídia inválida.' };
+    }
+    return {
+      ok: true,
+      media: {
+        provider: 'bridge',
+        url: `bridge://${sourceId}/${rawItem}`,
+        mediaId: sourceId,
+        bridgeItem: decodedSegments.join('/'),
+      },
+    };
+  }
+
   const isHttps = parsed.protocol === 'https:';
   const isAllowedHttp = parsed.protocol === 'http:' && allowHttpLocal && isPrivateOrLocalHost(parsed.hostname);
   if (!isHttps && !isAllowedHttp) {
@@ -141,6 +164,7 @@ const makeItem = (media, title, actorName) => ({
   provider: media.provider,
   url: media.url,
   mediaId: media.mediaId,
+  ...(media.bridgeItem ? { bridgeItem: media.bridgeItem } : {}),
   title: cleanTitle(title, media.url),
   addedBy: typeof actorName === 'string' && actorName.trim() ? actorName.trim().slice(0, 40) : 'Anfitrião',
 });
