@@ -1,18 +1,30 @@
+import { RoomEvent } from '/vendor/livekit-client.esm.mjs';
 import { calibrateClock, decideSyncCorrection, projectPosition } from '/static/sync-engine.js';
 import { createHtml5Player } from '/static/players/html5.js';
+import { createYouTubePlayer } from '/static/players/youtube.js';
+import { createVimeoPlayer } from '/static/players/vimeo.js';
+import { createHlsPlayer } from '/static/players/hls.js';
+import { mountReactions } from '/static/reactions.js';
+import { createAudioDucker } from '/static/audio-ducking.js';
 import { api } from '/static/ui.js';
 import { t } from '/static/i18n.js';
 
 const DRIFT_INTERVAL_MS = 2000;
+const PLAYABLE_PROVIDERS = new Set(['html5', 'bridge', 'hls', 'youtube', 'vimeo']);
 
 export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   const {
     container,
     videoEl,
+    embedEl,
+    reactionsLayer,
+    reactionsBar,
     urlInput,
     loadBtn,
     queueBtn,
     nextBtn,
+    skipVoteBtn,
+    duckingToggle,
     controlSelect,
     statusEl,
     titleEl,
@@ -28,9 +40,11 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   let isApplyingRemote = false;
   let syncGuardTimer = null;
   let driftTimer = null;
+  let activeProvider = null;
+  let activePlayer = null;
+  let baseVolume = 1;
 
   const getServerNow = () => Date.now() + clockOffset;
-
   const canControl = () => isHost || snapshot?.controlMode === 'everyone';
 
   const withRemoteGuard = (fn) => {
@@ -39,7 +53,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     try {
       return fn();
     } finally {
-      syncGuardTimer = setTimeout(() => { isApplyingRemote = false; }, 350);
+      syncGuardTimer = setTimeout(() => { isApplyingRemote = false; }, 450);
     }
   };
 
@@ -61,7 +75,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     }
   };
 
-  const player = createHtml5Player(videoEl, {
+  const playerCallbacks = {
     onPlay: (sec) => {
       if (isApplyingRemote || !canControl()) return;
       dispatchAction('play', { positionSec: sec });
@@ -81,7 +95,69 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     onAutoplayBlocked: () => {
       if (unlockBtn) unlockBtn.hidden = false;
     },
+  };
+
+  const ensurePlayer = (provider) => {
+    const adapterKind = provider === 'bridge' ? 'html5' : provider;
+    if (activePlayer && activeProvider === adapterKind) return activePlayer;
+    activePlayer?.destroy();
+    activePlayer = null;
+    activeProvider = adapterKind;
+
+    const isEmbed = adapterKind === 'youtube' || adapterKind === 'vimeo';
+    if (videoEl) videoEl.hidden = isEmbed;
+    if (embedEl) {
+      embedEl.hidden = !isEmbed;
+      if (!isEmbed) embedEl.replaceChildren();
+    }
+
+    if (adapterKind === 'youtube' && embedEl) {
+      activePlayer = createYouTubePlayer(embedEl, playerCallbacks);
+    } else if (adapterKind === 'vimeo' && embedEl) {
+      activePlayer = createVimeoPlayer(embedEl, playerCallbacks);
+    } else if (adapterKind === 'hls') {
+      activePlayer = createHlsPlayer(videoEl, playerCallbacks);
+    } else {
+      activePlayer = createHtml5Player(videoEl, playerCallbacks);
+    }
+    return activePlayer;
+  };
+
+  const ducker = createAudioDucker({
+    getBaseVolume: () => baseVolume,
+    setVolume: (v) => activePlayer?.setVolume(v),
   });
+
+  const onVolumeChange = () => {
+    if (videoEl && !ducker.isEnabled()) baseVolume = videoEl.volume;
+  };
+  videoEl?.addEventListener('volumechange', onVolumeChange);
+
+  const onSpeakersChanged = (speakers) => {
+    ducker.onSpeakersChanged(Array.isArray(speakers) ? speakers.length : 0);
+  };
+  room.on?.(RoomEvent.ActiveSpeakersChanged, onSpeakersChanged);
+
+  duckingToggle?.addEventListener('change', () => {
+    ducker.setEnabled(Boolean(duckingToggle.checked));
+  });
+
+  const reactionsHandle = reactionsLayer && reactionsBar
+    ? mountReactions({ container: reactionsLayer, barEl: reactionsBar, room })
+    : null;
+
+  const resolvePlaybackMedia = (current) => {
+    if (!current) return null;
+    if (current.provider === 'bridge') {
+      const sourceId = current.mediaId;
+      const item = current.bridgeItem || current.url.slice(`bridge://${sourceId}/`.length);
+      return {
+        ...current,
+        url: `${location.origin}/api/bridge/stream?token=${encodeURIComponent(token)}&sourceId=${encodeURIComponent(sourceId)}&item=${encodeURIComponent(item)}`,
+      };
+    }
+    return current;
+  };
 
   const renderQueue = () => {
     if (!queueList) return;
@@ -106,37 +182,30 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     }
   };
 
-  const isPlayableProvider = (provider) => provider === 'html5' || provider === 'bridge';
-
-  const resolvePlaybackUrl = (current) => {
-    if (!current) return null;
-    if (current.provider === 'bridge') {
-      const sourceId = current.mediaId;
-      const item = current.bridgeItem || current.url.slice(`bridge://${sourceId}/`.length);
-      return `${location.origin}/api/bridge/stream?token=${encodeURIComponent(token)}&sourceId=${encodeURIComponent(sourceId)}&item=${encodeURIComponent(item)}`;
-    }
-    return current.url;
-  };
-
   const renderControls = () => {
     const editable = canControl();
     if (urlInput) urlInput.disabled = !editable;
     if (loadBtn) loadBtn.disabled = !editable;
     if (queueBtn) queueBtn.disabled = !editable;
     if (nextBtn) nextBtn.disabled = !editable || !(snapshot?.queue?.length > 0);
+    if (skipVoteBtn) {
+      skipVoteBtn.disabled = !snapshot?.current;
+      const votes = snapshot?.skipVotesCount || 0;
+      skipVoteBtn.textContent = votes > 0 ? t('Pular ({n})', { n: votes }) : t('Votar pular');
+    }
     if (controlSelect) {
       controlSelect.hidden = !isHost;
       if (snapshot?.controlMode) controlSelect.value = snapshot.controlMode;
     }
     if (titleEl) {
-      titleEl.textContent = snapshot?.current?.title || t('Cole um link de vídeo MP4 ou WebM para assistir juntos');
+      titleEl.textContent = snapshot?.current?.title || t('Cole um link do YouTube, Vimeo, HLS, MP4 ou abra Minha Mídia');
     }
     if (statusEl) {
       if (!snapshot?.current) {
         statusEl.textContent = t('Aguardando vídeo');
       } else if (snapshot.current.provider === 'external') {
         statusEl.textContent = t('Navegador Desktop sincronizado');
-      } else if (!isPlayableProvider(snapshot.current.provider)) {
+      } else if (!PLAYABLE_PROVIDERS.has(snapshot.current.provider)) {
         statusEl.textContent = t('Provedor em breve (use MP4/WebM por enquanto)');
       } else {
         statusEl.textContent = snapshot.playback.state === 'playing' ? t('Sincronizado · Tocando') : t('Sincronizado · Pausado');
@@ -167,16 +236,17 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     window.postMessage({ source: 'overshoulder-room', type: 'watchparty-snapshot', payload: snapshot }, '*');
 
     const current = snapshot.current;
-    if (!current || !isPlayableProvider(current.provider)) {
-      withRemoteGuard(() => player.load(null));
+    if (!current || !PLAYABLE_PROVIDERS.has(current.provider)) {
+      withRemoteGuard(() => activePlayer?.load(null));
       return;
     }
 
-    const resolvedUrl = resolvePlaybackUrl(current);
+    const player = ensurePlayer(current.provider);
+    const resolvedMedia = resolvePlaybackMedia(current);
     const expectedSec = projectPosition(snapshot.playback, getServerNow());
     withRemoteGuard(() => {
       if (prevUrl !== current.url) {
-        player.load({ ...current, url: resolvedUrl }, expectedSec);
+        player.load(resolvedMedia, expectedSec);
       } else {
         const correction = decideSyncCorrection(
           player.getCurrentTime(),
@@ -189,7 +259,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
       }
 
       if (snapshot.playback.state === 'playing') {
-        player.play().then((ok) => {
+        Promise.resolve(player.play()).then((ok) => {
           if (ok && unlockBtn) unlockBtn.hidden = true;
         });
       } else {
@@ -237,22 +307,22 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
 
   // Loop periódico de correção suave de drift
   driftTimer = setInterval(() => {
-    if (!snapshot?.current || !isPlayableProvider(snapshot.current.provider)) return;
+    if (!activePlayer || !snapshot?.current || !PLAYABLE_PROVIDERS.has(snapshot.current.provider)) return;
     if (isApplyingRemote || (unlockBtn && !unlockBtn.hidden)) return;
     const expectedSec = projectPosition(snapshot.playback, getServerNow());
     const correction = decideSyncCorrection(
-      player.getCurrentTime(),
+      activePlayer.getCurrentTime(),
       expectedSec,
       snapshot.playback.state === 'playing',
       snapshot.playback.rate,
     );
     if (correction.type === 'none') {
-      player.setRate(snapshot.playback.rate);
+      activePlayer.setRate(snapshot.playback.rate);
       return;
     }
     withRemoteGuard(() => {
-      if (correction.type === 'seek') player.seek(correction.targetSec);
-      player.setRate(correction.rate);
+      if (correction.type === 'seek') activePlayer.seek(correction.targetSec);
+      activePlayer.setRate(correction.rate);
     });
   }, DRIFT_INTERVAL_MS);
 
@@ -270,6 +340,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   });
 
   nextBtn?.addEventListener('click', () => dispatchAction('next', {}));
+  skipVoteBtn?.addEventListener('click', () => dispatchAction('skipVote', {}));
 
   controlSelect?.addEventListener('change', () => {
     if (!isHost) return;
@@ -277,11 +348,11 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   });
 
   unlockBtn?.addEventListener('click', async () => {
-    if (!snapshot?.playback) return;
+    if (!activePlayer || !snapshot?.playback) return;
     const expectedSec = projectPosition(snapshot.playback, getServerNow());
     withRemoteGuard(() => {
-      player.seek(expectedSec);
-      player.play().then((ok) => {
+      activePlayer.seek(expectedSec);
+      Promise.resolve(activePlayer.play()).then((ok) => {
         if (ok) unlockBtn.hidden = true;
       });
     });
@@ -305,9 +376,13 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     queueMedia: (url, title) => dispatchAction('queueAdd', { url, title }),
     destroy() {
       window.removeEventListener('message', onDesktopMessage);
+      videoEl?.removeEventListener('volumechange', onVolumeChange);
+      room.off?.(RoomEvent.ActiveSpeakersChanged, onSpeakersChanged);
+      reactionsHandle?.destroy();
+      ducker.destroy();
       clearInterval(driftTimer);
       clearTimeout(syncGuardTimer);
-      player.destroy();
+      activePlayer?.destroy();
     },
   };
 };

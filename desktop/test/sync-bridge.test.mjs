@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeNavigationUrl,
   computeRemoteCommand,
+  projectRemotePosition,
   shouldEmitLocalEvent,
   SERVICE_PRESETS,
 } from '../sync-bridge.mjs';
@@ -69,4 +70,39 @@ test('SERVICE_PRESETS inclui Netflix, MUBI, YouTube, Jellyfin, Plex e Nextcloud'
   for (const id of ['netflix', 'mubi', 'youtube', 'jellyfin', 'plex', 'nextcloud']) {
     assert.equal(ids.has(id), true, `faltando preset ${id}`);
   }
+});
+
+test('projectRemotePosition projeta posição ancorada em updatedAt e trata pausado/borda', () => {
+  assert.equal(projectRemotePosition(null, 5000), 0);
+  assert.equal(projectRemotePosition(undefined, 5000), 0);
+
+  // Pausado mantém positionSec exato
+  assert.equal(
+    projectRemotePosition({ state: 'paused', positionSec: 42.5, rate: 1.5, updatedAt: 1000 }, 5000),
+    42.5,
+  );
+
+  // Tocando projeta positionSec + elapsed * rate
+  assert.equal(
+    projectRemotePosition({ state: 'playing', positionSec: 10, rate: 1.5, updatedAt: 1000 }, 3000),
+    13,
+  );
+
+  // Arredonda para milissegundos sem drift de ponto flutuante
+  assert.equal(
+    projectRemotePosition({ state: 'playing', positionSec: 1, rate: 1, updatedAt: 1000 }, 1333),
+    1.333,
+  );
+
+  // Clamp quando relógio local está atrás de updatedAt
+  assert.equal(
+    projectRemotePosition({ state: 'playing', positionSec: 20, rate: 1, updatedAt: 5000 }, 4000),
+    20,
+  );
+
+  // Sem updatedAt válido retorna positionSec sem gerar NaN
+  assert.equal(
+    projectRemotePosition({ state: 'playing', positionSec: 15, rate: 1 }, 5000),
+    15,
+  );
 });

@@ -13,23 +13,23 @@ Total de **15 issues** organizadas em **4 Milestones**. Cada issue está detalha
 | 003 | Implementar motor de sincronização (`sync-engine.js`) com calibração de relógio e correção de drift | ✅ Concluída | P0 (Crítica) | `feat`, `frontend`, `sync`, `milestone-1` | [003-motor-sincronizacao.md](issues/003-motor-sincronizacao.md) |
 | 004 | Criar adaptador de Player HTML5 (`MP4/WebM`) e interface base de players | ✅ Concluída | P0 (Crítica) | `feat`, `frontend`, `player`, `milestone-1` | [004-player-html5.md](issues/004-player-html5.md) |
 
-## Milestone 2: Fontes de Mídia & Fila Compartilhada
+## Milestone 2: Fontes de Mídia & Fila Compartilhada — ✅ Implementada
 
-| # | Título | Prioridade | Labels | Arquivo |
-|---|---|---|---|---|
-| 005 | Integrar YouTube IFrame Player API (`players/youtube.js`) com sincronização completa | P0 (Crítica) | `feat`, `frontend`, `player`, `milestone-2` | [005-player-youtube.md](issues/005-player-youtube.md) |
-| 006 | Implementar fila compartilhada (Queue) com auto-avanço e reordenação | P1 (Alta) | `feat`, `backend`, `frontend`, `milestone-2` | [006-fila-compartilhada.md](issues/006-fila-compartilhada.md) |
-| 007 | Adicionar modos de permissão de controle (Host-only, Colaborativo e Voto para Pular) | P1 (Alta) | `feat`, `backend`, `frontend`, `milestone-2` | [007-permissoes-controle.md](issues/007-permissoes-controle.md) |
-| 008 | Adicionar suporte a streams HLS (`.m3u8`) e Vimeo | P2 (Média) | `feat`, `frontend`, `player`, `milestone-2` | [008-suporte-hls-vimeo.md](issues/008-suporte-hls-vimeo.md) |
+| # | Título | Status | Prioridade | Labels | Arquivo |
+|---|---|---|---|---|---|
+| 005 | Integrar YouTube IFrame Player API (`players/youtube.js`) com sincronização completa | ✅ Concluída | P0 (Crítica) | `feat`, `frontend`, `player`, `milestone-2` | [005-player-youtube.md](issues/005-player-youtube.md) |
+| 006 | Implementar fila compartilhada (Queue) com auto-avanço e reordenação | ✅ Concluída | P1 (Alta) | `feat`, `backend`, `frontend`, `milestone-2` | [006-fila-compartilhada.md](issues/006-fila-compartilhada.md) |
+| 007 | Adicionar modos de permissão de controle (Host-only, Colaborativo e Voto para Pular) | ✅ Concluída | P1 (Alta) | `feat`, `backend`, `frontend`, `milestone-2` | [007-permissoes-controle.md](issues/007-permissoes-controle.md) |
+| 008 | Adicionar suporte a streams HLS (`.m3u8`) e Vimeo | ✅ Concluída | P2 (Média) | `feat`, `frontend`, `player`, `milestone-2` | [008-suporte-hls-vimeo.md](issues/008-suporte-hls-vimeo.md) |
 
 ## Milestone 3: Modo Híbrido & Experiência Social (Estilo Rave)
 
-| # | Título | Prioridade | Labels | Arquivo |
-|---|---|---|---|---|
-| 009 | Implementar modo híbrido: alternância fluida entre Player Sincronizado e Compartilhamento de Tela | P0 (Crítica) | `feat`, `frontend`, `webrtc`, `milestone-3` | [009-modo-hibrido-tela.md](issues/009-modo-hibrido-tela.md) |
-| 010 | Criar reações flutuantes em tempo real sobre o vídeo (estilo Rave) | P1 (Alta) | `feat`, `frontend`, `ux`, `milestone-3` | [010-reacoes-flutuantes.md](issues/010-reacoes-flutuantes.md) |
-| 011 | Melhorar experiência de voz na Watch Party (indicador discreto + audio ducking opcional) | P1 (Alta) | `feat`, `frontend`, `audio`, `milestone-3` | [011-voz-audio-ducking.md](issues/011-voz-audio-ducking.md) |
-| 012 | Criar diretório opcional de Salas Públicas (Lobby descoberta estilo Rave) | P2 (Média) | `feat`, `backend`, `frontend`, `milestone-3` | [012-salas-publicas-lobby.md](issues/012-salas-publicas-lobby.md) |
+| # | Título | Status | Prioridade | Labels | Arquivo |
+|---|---|---|---|---|---|
+| 009 | Implementar modo híbrido: alternância fluida entre Player Sincronizado e Compartilhamento de Tela | ⏳ Pendente | P0 (Crítica) | `feat`, `frontend`, `webrtc`, `milestone-3` | [009-modo-hibrido-tela.md](issues/009-modo-hibrido-tela.md) |
+| 010 | Criar reações flutuantes em tempo real sobre o vídeo (estilo Rave) | ✅ Concluída | P1 (Alta) | `feat`, `frontend`, `ux`, `milestone-3` | [010-reacoes-flutuantes.md](issues/010-reacoes-flutuantes.md) |
+| 011 | Melhorar experiência de voz na Watch Party (indicador discreto + audio ducking opcional) | ✅ Ducking implementado | P1 (Alta) | `feat`, `frontend`, `audio`, `milestone-3` | [011-voz-audio-ducking.md](issues/011-voz-audio-ducking.md) |
+| 012 | Criar diretório opcional de Salas Públicas (Lobby descoberta estilo Rave) | ⏳ Pendente | P2 (Média) | `feat`, `backend`, `frontend`, `milestone-3` | [012-salas-publicas-lobby.md](issues/012-salas-publicas-lobby.md) |
 
 ## Milestone 4: Mobile PWA, Segurança, i18n & Testes
 
@@ -44,7 +44,7 @@ Total de **15 issues** organizadas em **4 Milestones**. Cada issue está detalha
 | # | Título | Status | Prioridade | Labels | Arquivo |
 |---|---|---|---|---|---|
 | 016 | Criar App Desktop (Electron) com navegador interno estilo Rave e sync universal de vídeo | ✅ Base + Sync Bridge | P0 (Crítica) | `feat`, `desktop`, `sync`, `milestone-5` | [016-desktop-navegador-interno.md](issues/016-desktop-navegador-interno.md) |
-| 017 | Implementar Media Bridge: Conector Jellyfin e Plex (Modo Anfitrião + Conta Própria) | ✅ Jellyfin + Proxy Range | P0 (Crítica) | `feat`, `backend`, `frontend`, `player`, `milestone-5` | [017-conector-jellyfin-plex.md](issues/017-conector-jellyfin-plex.md) |
-| 018 | Implementar Media Bridge: Conector Nextcloud / WebDAV e FTP / SFTP | ✅ WebDAV/Nextcloud | P1 (Alta) | `feat`, `backend`, `frontend`, `player`, `milestone-5` | [018-conector-nextcloud-webdav-ftp.md](issues/018-conector-nextcloud-webdav-ftp.md) |
+| 017 | Implementar Media Bridge: Conector Jellyfin e Plex (Modo Anfitrião + Conta Própria) | ✅ Jellyfin + Plex | P0 (Crítica) | `feat`, `backend`, `frontend`, `player`, `milestone-5` | [017-conector-jellyfin-plex.md](issues/017-conector-jellyfin-plex.md) |
+| 018 | Implementar Media Bridge: Conector Nextcloud / WebDAV e FTP / SFTP | ✅ WebDAV + FTP | P1 (Alta) | `feat`, `backend`, `frontend`, `player`, `milestone-5` | [018-conector-nextcloud-webdav-ftp.md](issues/018-conector-nextcloud-webdav-ftp.md) |
 | 019 | Aplicar identidade visual própria Cinema Dark + Neon sutil (Web App + Desktop) | ✅ Aplicado | P1 (Alta) | `feat`, `frontend`, `ux`, `milestone-5` | [019-identidade-cinema-dark.md](issues/019-identidade-cinema-dark.md) |
-| 020 | Embutir Headscale (`juanfont/headscale`) com convites, solicitações e aprovação para PC/Celular | ✅ Backend + Compose | P0 (Crítica) | `feat`, `backend`, `mesh`, `milestone-5` | [ADR-002-headscale-mesh.md](ADR-002-headscale-mesh.md) |
+| 020 | Embutir Headscale (`juanfont/headscale`) com convites, solicitações e aprovação para PC/Celular | ✅ Concluída | P0 (Crítica) | `feat`, `backend`, `frontend`, `mesh`, `milestone-5` | [020-headscale-mesh.md](issues/020-headscale-mesh.md) |

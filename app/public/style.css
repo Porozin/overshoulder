@@ -1259,7 +1259,12 @@ button.round.fx-off .icon, button.mute-toggle.fx-off .icon { animation: fx-settl
 .wp-select { width: auto; padding: 6px 10px; font-size: .85rem; }
 .wp-video-wrap { position: relative; flex: 1; min-height: 0; background: #000; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .wp-video { width: 100%; height: 100%; object-fit: contain; }
-.wp-unlock { position: absolute; z-index: 2; padding: 12px 18px; border-radius: 999px; font-weight: 600; }
+.wp-embed { width: 100%; height: 100%; }
+.wp-embed iframe { width: 100%; height: 100%; border: 0; }
+.wp-bar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wp-reactions-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.wp-reactions-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wp-unlock { position: absolute; z-index: 4; padding: 12px 18px; border-radius: 999px; font-weight: 600; }
 .wp-controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .wp-controls input { flex: 1; min-width: 200px; }
 .wp-queue { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; max-height: 44px; }

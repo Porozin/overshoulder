@@ -37,9 +37,9 @@ export const mountBridgeExplorer = ({ openBtn, dialog, onPickMedia, toast }) => 
   let historyStack = [];
 
   const syncAuthFields = () => {
-    const isJellyfin = kindSel.value === 'jellyfin';
-    tokenRow.hidden = !isJellyfin;
-    authRow.hidden = isJellyfin;
+    const usesToken = kindSel.value === 'jellyfin' || kindSel.value === 'plex';
+    tokenRow.hidden = !usesToken;
+    authRow.hidden = usesToken;
   };
   kindSel.addEventListener('change', syncAuthFields);
   syncAuthFields();
@@ -52,7 +52,11 @@ export const mountBridgeExplorer = ({ openBtn, dialog, onPickMedia, toast }) => 
   const clearError = () => { errorEl.hidden = true; };
 
   const buildBridgeUri = (source, item) => {
-    const rawId = source.kind === 'jellyfin' ? item.id : item.id.replace(/^\/+/, '');
+    const rawId = source.kind === 'jellyfin'
+      ? item.id
+      : source.kind === 'plex'
+        ? (item.partKey || item.id).replace(/^\/+/, '')
+        : item.id.replace(/^\/+/, '');
     const encoded = rawId
       .split('/')
       .filter(Boolean)
@@ -92,7 +96,7 @@ export const mountBridgeExplorer = ({ openBtn, dialog, onPickMedia, toast }) => 
             open.type = 'button';
             open.addEventListener('click', () => {
               historyStack.push(target);
-              const next = source.kind === 'jellyfin'
+              const next = (source.kind === 'jellyfin' || source.kind === 'plex')
                 ? { path: '', parentId: item.id, name: item.name }
                 : { path: item.id, parentId: null, name: item.name };
               loadFolder(source, next);

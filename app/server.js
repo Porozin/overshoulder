@@ -180,9 +180,9 @@ const LIVEKIT_ORIGIN = new URL(PUBLIC_URL).origin;
 
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+    "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; " +
     // discord.com: o anfitrião anuncia a sala no Discord direto do navegador (o servidor não vê o link)
-    `media-src 'self' blob: https:${process.env.TLS === 'local' ? ' http:' : ''}; worker-src 'self' blob:; connect-src 'self' ${LIVEKIT_ORIGIN} https://discord.com; ` +
+    `media-src 'self' blob: https:${process.env.TLS === 'local' ? ' http:' : ''}; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self' blob:; connect-src 'self' ${LIVEKIT_ORIGIN} https://discord.com; ` +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
@@ -1933,12 +1933,17 @@ const handleWatchPartyAction = async (req, res) => {
   if (body.payload !== undefined && (typeof body.payload !== 'object' || body.payload === null || Array.isArray(body.payload))) {
     return json(res, 400, { error: 'Ação de reprodução inválida.' });
   }
+  const payload = { ...(body.payload ?? {}) };
+  if (body.action === 'skipVote') {
+    const people = await rooms.listParticipants(room.name).catch(() => []);
+    payload.totalParticipants = Math.max(1, people.length);
+  }
   const result = applyWatchPartyAction(room.watchParty, {
     action: body.action,
     isHost: identity.startsWith('h-'),
     actorId: identity,
     actorName: name,
-    payload: body.payload ?? {},
+    payload,
     allowHttpLocal: process.env.TLS === 'local',
   });
   if (!result.ok) return json(res, result.status, { error: result.error });
@@ -2004,6 +2009,30 @@ const streamBridgeMedia = async (req, res, url) => {
   }
   const resolved = mediaBridge.resolveStreamRequest(sourceId, item);
   if (!resolved.ok) return json(res, resolved.status, { error: resolved.error });
+
+  if (resolved.transport === 'ftp') {
+    const rangeMatch = typeof req.headers.range === 'string' ? req.headers.range.match(/^bytes=(\d+)-/) : null;
+    const startOffset = rangeMatch ? Number(rangeMatch[1]) : 0;
+    const opened = await mediaBridge.openFtpStream(resolved.source, resolved.filePath, { startOffset });
+    if (!opened.ok) return json(res, opened.status || 502, { error: opened.error });
+    res.writeHead(startOffset > 0 ? 206 : 200, {
+      ...SECURITY_HEADERS,
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
+    });
+    if (req.method === 'HEAD') {
+      opened.close();
+      return res.end();
+    }
+    req.on('close', () => opened.close());
+    opened.stream.on('error', () => {
+      opened.close();
+      if (!res.writableEnded) res.end();
+    });
+    opened.stream.pipe(res);
+    return;
+  }
 
   const upstreamHeaders = { ...resolved.headers };
   if (req.headers.range) upstreamHeaders.Range = req.headers.range;

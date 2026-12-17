@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
+import { browsePlex, resolvePlexStream } from './connectors/plex.js';
+import { browseFtp, openFtpStream, sanitizeFtpPath } from './connectors/ftp.js';
 
-export const BRIDGE_KINDS = ['jellyfin', 'webdav'];
+export const BRIDGE_KINDS = ['jellyfin', 'plex', 'webdav', 'ftp'];
 const PLAYABLE_EXT_RE = /\.(mp4|webm|mkv|m4v|ogv|ogg|m3u8|mp3|wav)$/i;
 const SAFE_JELLYFIN_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const BLOCKED_HOSTS = new Set(['headscale', 'livekit', 'metadata.google.internal']);
@@ -102,7 +104,8 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
     } catch {
       return { ok: false, status: 400, error: 'Endereço da fonte inválido.' };
     }
-    if (!['https:', 'http:'].includes(parsed.protocol)) {
+    const allowedProtocols = kind === 'ftp' ? ['ftp:'] : ['https:', 'http:'];
+    if (!allowedProtocols.includes(parsed.protocol)) {
       return { ok: false, status: 400, error: 'Use HTTP ou HTTPS para a fonte de mídia.' };
     }
     if (parsed.username || parsed.password || parsed.search || parsed.hash || isBlockedHost(parsed.hostname)) {
@@ -116,6 +119,8 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
       kind,
       label: (typeof label === 'string' && label.trim() ? label.trim() : parsed.hostname).slice(0, 60),
       baseUrl: parsed.toString().replace(/\/+$/, ''),
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : (kind === 'ftp' ? 21 : undefined),
       token: typeof token === 'string' ? token.trim() : '',
       username: typeof username === 'string' ? username.trim() : '',
       password: typeof password === 'string' ? password : '',
@@ -188,6 +193,14 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
       return { ok: true, items: parseWebDavPropfind(xml, new URL(targetUrl).pathname, new URL(source.baseUrl).pathname) };
     }
 
+    if (source.kind === 'plex') {
+      return await browsePlex(source, { parentId, fetchImpl });
+    }
+
+    if (source.kind === 'ftp') {
+      return await browseFtp(source, { path: relPath || '/' });
+    }
+
     return { ok: false, status: 400, error: 'Listagem não disponível para este tipo de fonte.' };
   };
 
@@ -201,19 +214,33 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
       }
       return {
         ok: true,
+        transport: 'http',
         url: `${source.baseUrl}/Videos/${itemPathOrId}/stream?static=true`,
         headers: authHeadersFor(source),
       };
+    }
+
+    if (source.kind === 'plex') {
+      const normalizedKey = itemPathOrId.startsWith('/') ? itemPathOrId : `/${itemPathOrId}`;
+      const res = resolvePlexStream(source, normalizedKey);
+      return res.ok ? { ...res, transport: 'http' } : res;
+    }
+
+    if (source.kind === 'ftp') {
+      const safe = sanitizeFtpPath(itemPathOrId);
+      if (!safe) return { ok: false, status: 400, error: 'Caminho de arquivo inválido.' };
+      return { ok: true, transport: 'ftp', source, filePath: safe };
     }
 
     const safePath = normalizeRelativePath(itemPathOrId);
     if (!safePath) return { ok: false, status: 400, error: 'Caminho de arquivo inválido.' };
     return {
       ok: true,
+      transport: 'http',
       url: `${source.baseUrl}/${safePath}`,
       headers: authHeadersFor(source),
     };
   };
 
-  return { registerSource, listSources, removeSource, browse, resolveStreamRequest };
+  return { registerSource, listSources, removeSource, browse, resolveStreamRequest, openFtpStream };
 };

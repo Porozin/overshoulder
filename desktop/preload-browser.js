@@ -4,7 +4,9 @@ const { ipcRenderer } = require('electron');
 
 let activeVideo = null;
 let lastRemoteAppliedAt = 0;
-const GUARD_MS = 450;
+let lastTimeEmitAt = 0;
+const GUARD_MS = 800;
+const TIME_THROTTLE_MS = 1000;
 
 const isGuarded = () => Date.now() - lastRemoteAppliedAt < GUARD_MS;
 
@@ -18,15 +20,19 @@ const pickPrimaryVideo = () => {
   })[0];
 };
 
+const buildTelemetry = () => ({
+  currentTime: Number.isFinite(activeVideo.currentTime) ? activeVideo.currentTime : 0,
+  paused: activeVideo.paused,
+  rate: Number.isFinite(activeVideo.playbackRate) ? activeVideo.playbackRate : 1,
+  url: location.href,
+  title: document.title,
+});
+
 const emit = (eventName) => {
   if (!activeVideo || isGuarded()) return;
   ipcRenderer.sendToHost('video-event', {
     event: eventName,
-    currentTime: Number.isFinite(activeVideo.currentTime) ? activeVideo.currentTime : 0,
-    rate: Number.isFinite(activeVideo.playbackRate) ? activeVideo.playbackRate : 1,
-    paused: activeVideo.paused,
-    url: location.href,
-    title: document.title,
+    ...buildTelemetry(),
   });
 };
 
@@ -34,6 +40,13 @@ const onPlay = () => emit('play');
 const onPause = () => emit('pause');
 const onSeeked = () => emit('seeked');
 const onRateChange = () => emit('ratechange');
+const onTimeUpdate = () => {
+  if (!activeVideo) return;
+  const now = Date.now();
+  if (now - lastTimeEmitAt < TIME_THROTTLE_MS) return;
+  lastTimeEmitAt = now;
+  ipcRenderer.sendToHost('video-time', buildTelemetry());
+};
 
 const attachVideo = (video) => {
   if (activeVideo === video) return;
@@ -42,13 +55,16 @@ const attachVideo = (video) => {
     activeVideo.removeEventListener('pause', onPause);
     activeVideo.removeEventListener('seeked', onSeeked);
     activeVideo.removeEventListener('ratechange', onRateChange);
+    activeVideo.removeEventListener('timeupdate', onTimeUpdate);
   }
   activeVideo = video;
   if (!activeVideo) return;
+  lastTimeEmitAt = 0;
   activeVideo.addEventListener('play', onPlay);
   activeVideo.addEventListener('pause', onPause);
   activeVideo.addEventListener('seeked', onSeeked);
   activeVideo.addEventListener('ratechange', onRateChange);
+  activeVideo.addEventListener('timeupdate', onTimeUpdate);
   ipcRenderer.sendToHost('video-detected', { url: location.href, title: document.title });
 };
 

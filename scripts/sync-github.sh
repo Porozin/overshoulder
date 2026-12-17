@@ -52,6 +52,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     ["milestone-4"]="f9d0c4"
     ["milestone-5"]="0e8a16"
     ["desktop"]="1d76db"
+    ["mesh"]="006b75"
   )
 
   for label in "${!LABELS[@]}"; do

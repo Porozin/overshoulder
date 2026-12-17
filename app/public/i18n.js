@@ -860,6 +860,18 @@ const EN = {
   'Nextcloud / WebDAV': 'Nextcloud / WebDAV',
   Chave: 'Key',
   'Navegador Desktop sincronizado': 'Desktop Browser synced',
+  'Cole um link do YouTube, Vimeo, HLS, MP4 ou abra Minha Mídia': 'Paste a YouTube, Vimeo, HLS, MP4 link or open My Media',
+  'Ducking de voz': 'Voice ducking',
+  'Abaixa o vídeo suavemente quando alguém fala na voz': 'Smoothly lowers video volume when someone speaks',
+  'Reações rápidas': 'Quick reactions',
+  'YouTube, Vimeo, .m3u8, .mp4 ou .webm': 'YouTube, Vimeo, .m3u8, .mp4 or .webm',
+  'Votar pular': 'Vote skip',
+  'Pular ({n})': 'Skip ({n})',
+  'Minha Mídia (Jellyfin / Plex / Nextcloud / FTP)': 'My Media (Jellyfin / Plex / Nextcloud / FTP)',
+  Plex: 'Plex',
+  FTP: 'FTP',
+  'https://... ou http://192.168.0.10:8096 ou ftp://192.168.0.10': 'https://... or http://192.168.0.10:8096 or ftp://192.168.0.10',
+  'API Key / X-Plex-Token': 'API Key / X-Plex-Token',
 };
 
 export const LANGS = ['pt-BR', 'en'];

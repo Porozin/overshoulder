@@ -219,3 +219,55 @@ test('modo external do App Desktop permite sincronizar sites como Netflix e MUBI
   assert.equal(paused.ok, true);
   assert.equal(paused.snapshot.playback.positionSec, 25);
 });
+
+test('skipVote permite votação de espectadores mesmo em modo host e pula com maioria', () => {
+  const state = createWatchPartyState({ controlMode: 'host', now: () => 1_000 });
+  applyWatchPartyAction(state, {
+    action: 'queueAdd',
+    isHost: true,
+    actorId: 'h-1',
+    payload: { url: 'https://cdn.example.com/1.mp4', title: 'Vídeo 1' },
+    now: 1_000,
+  });
+  applyWatchPartyAction(state, {
+    action: 'queueAdd',
+    isHost: true,
+    actorId: 'h-1',
+    payload: { url: 'https://cdn.example.com/2.mp4', title: 'Vídeo 2' },
+    now: 2_000,
+  });
+
+  // 3 pessoas na sala -> maioria = 2 votos
+  const v1 = applyWatchPartyAction(state, {
+    action: 'skipVote',
+    isHost: false,
+    actorId: 'v-1',
+    payload: { totalParticipants: 3 },
+    now: 3_000,
+  });
+  assert.equal(v1.ok, true);
+  assert.equal(v1.snapshot.skipVotesCount, 1);
+  assert.equal(v1.snapshot.current.title, 'Vídeo 1');
+
+  // Mesmo usuário votando de novo não conta em dobro
+  const v1Dup = applyWatchPartyAction(state, {
+    action: 'skipVote',
+    isHost: false,
+    actorId: 'v-1',
+    payload: { totalParticipants: 3 },
+    now: 3_500,
+  });
+  assert.equal(v1Dup.snapshot.skipVotesCount, 1);
+
+  // Segundo voto atinge maioria -> pula para Vídeo 2 e zera votos
+  const v2 = applyWatchPartyAction(state, {
+    action: 'skipVote',
+    isHost: false,
+    actorId: 'v-2',
+    payload: { totalParticipants: 3 },
+    now: 4_000,
+  });
+  assert.equal(v2.ok, true);
+  assert.equal(v2.snapshot.current.title, 'Vídeo 2');
+  assert.equal(v2.snapshot.skipVotesCount, 0);
+});

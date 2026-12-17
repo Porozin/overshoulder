@@ -178,7 +178,8 @@ export const applyWatchPartyAction = (
     return { ok: false, status: 403, error: 'Só o anfitrião pode mudar o modo de controle.' };
   }
 
-  if (!isHost && state.controlMode !== 'everyone') {
+  const viewerAllowedActions = new Set(['skipVote']);
+  if (!isHost && state.controlMode !== 'everyone' && !viewerAllowedActions.has(action)) {
     return { ok: false, status: 403, error: 'Só o anfitrião controla a reprodução nesta sala.' };
   }
 
@@ -311,6 +312,24 @@ export const applyWatchPartyAction = (
       state.playback.positionSec = 0;
       state.playback.rate = 1;
       state.playback.state = upcoming ? 'playing' : 'paused';
+      bump();
+      return { ok: true, snapshot: getWatchPartySnapshot(state, now) };
+    }
+
+    case 'skipVote': {
+      if (!state.current) return { ok: false, status: 400, error: 'Nenhum vídeo carregado.' };
+      if (!actorId) return { ok: false, status: 400, error: 'Ação de reprodução inválida.' };
+      const total = Math.max(1, Number.isInteger(payload.totalParticipants) ? payload.totalParticipants : 1);
+      state.skipVotes.add(actorId);
+      const needed = Math.floor(total / 2) + 1;
+      if (state.skipVotes.size >= needed) {
+        const upcoming = state.queue.shift() ?? null;
+        state.current = upcoming;
+        state.skipVotes.clear();
+        state.playback.positionSec = 0;
+        state.playback.rate = 1;
+        state.playback.state = upcoming ? 'playing' : 'paused';
+      }
       bump();
       return { ok: true, snapshot: getWatchPartySnapshot(state, now) };
     }

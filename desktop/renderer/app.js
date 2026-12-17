@@ -1,4 +1,9 @@
-import { SERVICE_PRESETS, computeRemoteCommand, normalizeNavigationUrl } from '../sync-bridge.mjs';
+import {
+  SERVICE_PRESETS,
+  computeRemoteCommand,
+  normalizeNavigationUrl,
+  projectRemotePosition,
+} from '../sync-bridge.mjs';
 
 const $ = (id) => document.getElementById(id);
 const mediaView = $('media-webview');
@@ -52,7 +57,10 @@ $('toggle-room').addEventListener('click', () => roomPane.classList.toggle('coll
 $('room-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const parsed = normalizeNavigationUrl($('room-url').value);
-  if (!parsed.ok) return;
+  if (!parsed.ok) {
+    syncLabel.textContent = parsed.error;
+    return;
+  }
   roomView.src = parsed.url;
 });
 
@@ -64,17 +72,25 @@ mediaView.addEventListener('did-navigate-in-page', (e) => {
   if (e.isMainFrame) urlInput.value = e.url;
 });
 
+const updateVideoStatus = (payload) => {
+  lastVideoState = payload;
+  syncPill.classList.add('active');
+  const sec = Math.floor(payload.currentTime || 0);
+  syncLabel.textContent = `${payload.paused ? 'Pausado' : 'Tocando'} · ${sec}s`;
+};
+
 mediaView.addEventListener('ipc-message', (e) => {
   if (e.channel === 'video-detected') {
     syncPill.classList.add('active');
     syncLabel.textContent = 'Vídeo detectado · Pronto p/ sync';
+  } else if (e.channel === 'video-time') {
+    const [payload] = e.args;
+    if (!payload) return;
+    updateVideoStatus(payload);
   } else if (e.channel === 'video-event') {
     const [payload] = e.args;
     if (!payload) return;
-    lastVideoState = payload;
-    syncPill.classList.add('active');
-    const sec = Math.floor(payload.currentTime || 0);
-    syncLabel.textContent = `${payload.paused ? 'Pausado' : 'Tocando'} · ${sec}s`;
+    updateVideoStatus(payload);
     // Repassa evento local do navegador interno para a sala Watch Party sincronizar com os amigos
     try { roomView.send('desktop-video-event', payload); } catch {}
   }
@@ -89,7 +105,7 @@ roomView.addEventListener('ipc-message', (e) => {
     localSec: lastVideoState.currentTime || 0,
     localPaused: lastVideoState.paused ?? true,
     remoteState: snap.playback.state,
-    remoteExpectedSec: snap.playback.positionSec || 0,
+    remoteExpectedSec: projectRemotePosition(snap.playback),
     remoteRate: snap.playback.rate || 1,
   });
   try { mediaView.send('sync-apply', commands); } catch {}

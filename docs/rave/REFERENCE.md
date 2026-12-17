@@ -61,8 +61,17 @@ Executa `rounds` amostras contra `/api/time` e retorna o `clockOffset` calculado
 ### `mountWatchParty({ room, token, isHost, toast, elements })`
 Orquestra o palco `#wp-stage`, calibra relógio, busca o snapshot inicial, escuta o LiveKit Text Stream `topic: 'watchparty'`, protege contra eco de eventos locais e executa a checagem periódica de drift a cada 2 segundos.
 
-### `createHtml5Player(videoEl, callbacks)`
-Adaptador `<video>` nativo para vídeos diretos MP4/WebM/OGG com recuperação de bloqueio de autoplay (`onAutoplayBlocked`).
+## Módulos Frontend: Players, Reações e Audio Ducking
+- `app/public/players/html5.js` — `createHtml5Player(videoEl, callbacks)` (MP4, WebM, OGG, Media Bridge).
+- `app/public/players/youtube.js` — `buildYouTubeEmbedUrl` e `createYouTubePlayer` (`youtube-nocookie.com` IFrame API).
+- `app/public/players/vimeo.js` — `buildVimeoEmbedUrl` e `createVimeoPlayer` (protocolo `postMessage`, sem SDK externo).
+- `app/public/players/hls.js` — `supportsNativeHls` e `createHlsPlayer` (HLS nativo Safari/iOS + lazy `/vendor/hls.mjs`).
+- `app/public/reactions.js` — `REACTION_EMOJIS`, `createReactionLimiter`, `mountReactions` (reações flutuantes via `topic: 'reaction'`).
+- `app/public/audio-ducking.js` — `createAudioDucker` (reduz volume do vídeo suavemente quando alguém fala no LiveKit).
+
+## Conectores Media Bridge (`app/connectors/` + `app/media-bridge.js`)
+- `app/connectors/plex.js` — `browsePlex`, `resolvePlexStream` (`X-Plex-Token`, validação `/library/parts/` e anti-SSRF).
+- `app/connectors/ftp.js` — `browseFtp`, `openFtpStream`, `parseFtpList`, `parsePasvResponse`, `sanitizeFtpPath` (FTP passivo em Node puro com suporte a `REST` / `Range`).
 
 ---
 

@@ -40,6 +40,17 @@ export const normalizeNavigationUrl = (raw) => {
 export const DRIFT_DEADZONE_SEC = 0.3;
 export const DRIFT_SEEK_SEC = 1.2;
 
+export const projectRemotePosition = (playback, now = Date.now()) => {
+  if (!playback) return 0;
+  const base = Number(playback.positionSec) || 0;
+  if (playback.state !== 'playing') return base;
+  const updatedAt = Number(playback.updatedAt);
+  if (!Number.isFinite(updatedAt) || !Number.isFinite(now)) return base;
+  const rate = Number(playback.rate) || 1;
+  const elapsedSec = Math.max(0, (now - updatedAt) / 1000);
+  return Math.round((base + elapsedSec * rate) * 1000) / 1000;
+};
+
 export const computeRemoteCommand = ({ localSec, localPaused, remoteState, remoteExpectedSec, remoteRate = 1 }) => {
   const actions = [];
   const drift = remoteExpectedSec - localSec;
