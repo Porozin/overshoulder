@@ -24,7 +24,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
 
   if ! gh repo view "$TARGET_REPO" >/dev/null 2>&1; then
     echo "==> Criando fork de dionatansimioni/overshoulder em ${TARGET_REPO}..."
-    gh repo fork dionatansimioni/overshoulder --clone=false --remote=false
+    gh repo fork dionatansimioni/overshoulder --clone=false
     sleep 3
   fi
 
