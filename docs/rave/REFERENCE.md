@@ -63,3 +63,38 @@ Orquestra o palco `#wp-stage`, calibra relógio, busca o snapshot inicial, escut
 
 ### `createHtml5Player(videoEl, callbacks)`
 Adaptador `<video>` nativo para vídeos diretos MP4/WebM/OGG com recuperação de bloqueio de autoplay (`onAutoplayBlocked`).
+
+---
+
+## Módulo Backend: `app/media-bridge.js` (Jellyfin, Nextcloud/WebDAV, HTTP)
+
+### `createMediaBridge({ fetchImpl })`
+Gerencia fontes de mídia autenticadas **somente no servidor** (sem nunca expor API keys ou senhas aos espectadores):
+- `registerSource({ ownerId, kind, label, baseUrl, token, username, password })`
+- `listSources(ownerId)` / `removeSource(sourceId, ownerId)`
+- `browse(sourceId, ownerId, { path, parentId })`
+- `resolveStreamRequest(sourceId, itemPathOrId)` (com proteção contra Path Traversal `..`)
+
+### Endpoints Media Bridge (`app/server.js`)
+- `GET /api/bridge/sources` — Lista fontes do usuário logado (sem credenciais).
+- `POST /api/bridge/sources` — Registra nova fonte Jellyfin / Nextcloud WebDAV / HTTP.
+- `POST /api/bridge/sources/delete` — Remove uma fonte.
+- `POST /api/bridge/browse` — Navega pastas/filmes da fonte.
+- `GET /api/bridge/stream?token=...&sourceId=...&item=...` — Proxy HTTP Range (`206 Partial Content`) validado pelo token da sala LiveKit para Android, iOS, Linux e Windows.
+
+---
+
+## Módulo Backend: `app/headscale.js` (Rede Mesh Privada)
+
+### `createHeadscaleManager({ apiUrl, apiKey, publicUrl, defaultUser, fetchImpl, now })`
+Integra o servidor [Headscale](https://github.com/juanfont/headscale) embutido (`docker-compose.headscale.yml`):
+- `listNodes()` — Lista dispositivos conectados na malha WireGuard.
+- `createInviteKey({ ttlHours, reusable })` — Gera `preauthkey` + comandos prontos para Linux, Windows, macOS, Android e iOS.
+- `submitAccessRequest({ name, device, note })` / `approveAccessRequest(id)` / `rejectAccessRequest(id)` / `pollAccessRequest(id, secret)` — Fluxo completo de solicitação e aprovação.
+
+### Endpoints Headscale (`app/server.js`)
+- `GET /api/admin/mesh/status` — Dispositivos conectados e solicitações pendentes (admin).
+- `POST /api/admin/mesh/invites` — Gera link/chave de convite (admin).
+- `POST /api/admin/mesh/requests/decide` — Aceita ou recusa solicitação externa (admin).
+- `POST /api/mesh/request` — Convidado solicita entrada na rede mesh (com rate-limit).
+- `POST /api/mesh/poll` — Convidado consulta aprovação usando `requestId + secret`.

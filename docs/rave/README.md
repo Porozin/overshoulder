@@ -11,6 +11,7 @@ Este repositório é um fork do [Overshoulder](https://github.com/dionatansimion
 - [PLANEJAMENTO.md](PLANEJAMENTO.md) — Visão de produto, comparativo com o Rave, escopo, restrições técnicas (DRM) e roadmap por milestones.
 - [ARQUITETURA.md](ARQUITETURA.md) — Desenho técnico integrado à stack real do Overshoulder (`app/server.js`, `app/public/room.js`, LiveKit Text Streams, segurança e testes).
 - [ADR-001-desktop-browser-and-bridge.md](ADR-001-desktop-browser-and-bridge.md) — Decisão arquitetural: App Desktop com navegador interno estilo Rave (Netflix/MUBI/YouTube) + Media Bridge self-hosted (Jellyfin/Plex/Nextcloud/WebDAV/FTP).
+- [ADR-002-headscale-mesh.md](ADR-002-headscale-mesh.md) — Rede Mesh privada com Headscale embutido (`juanfont/headscale`) para hospedar no próprio PC e dar acesso a PC/Celular fora da rede via solicitação e aprovação.
 - [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — Identidade visual própria (**Cinema Dark + Neon sutil**) compartilhada entre Web App e Desktop.
 - [GLOSSARY.md](GLOSSARY.md) — Vocabulário oficial do domínio Watch Party.
 - [REFERENCE.md](REFERENCE.md) — Referência pública dos módulos (`watchparty.js`, `sync-engine.js`, `players/html5.js`) e endpoints HTTP.

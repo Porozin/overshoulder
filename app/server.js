@@ -25,6 +25,8 @@ import { createUpdateChecker, DEFAULT_URL as UPDATE_DEFAULT_URL, INSTALL_METHODS
 import { createUsageMeter } from './usage.js';
 import { newRecoveryCodes, newSecret, normalizeRecoveryCode, otpauthUri, verifyCode } from './totp.js';
 import { applyWatchPartyAction, createWatchPartyState, getWatchPartySnapshot } from './watchparty.js';
+import { createMediaBridge } from './media-bridge.js';
+import { createHeadscaleManager } from './headscale.js';
 
 const env = (name, fallback) => {
   const v = process.env[name] ?? fallback;
@@ -142,6 +144,14 @@ const roomTickets = new Map(); // hash do ingresso → { name, inviteId }
 const ROOM_TYPES = ['together', 'live', 'watchparty'];
 const isVoiceRoom = (type) => type === 'together' || type === 'watchparty';
 const watchPartyLimiter = createLimiter({ max: 120, windowMs: 60_000 });
+const meshRequestLimiter = createLimiter({ max: 10, windowMs: 15 * 60_000 });
+const mediaBridge = createMediaBridge();
+const headscale = createHeadscaleManager({
+  apiUrl: process.env.HEADSCALE_API_URL ?? '',
+  apiKey: process.env.HEADSCALE_API_KEY ?? '',
+  publicUrl: process.env.HEADSCALE_PUBLIC_URL ?? '',
+  defaultUser: process.env.HEADSCALE_USER ?? 'watchparty',
+});
 const SCREEN_SOURCES = [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO, TrackSource.CAMERA];
 const HOST_SOURCES = [TrackSource.MICROPHONE, ...SCREEN_SOURCES];
 const tokenVerifier = new TokenVerifier(API_KEY, API_SECRET);
@@ -1934,6 +1944,137 @@ const handleWatchPartyAction = async (req, res) => {
   json(res, 200, result.snapshot);
 };
 
+// --- Media Bridge (Jellyfin, Nextcloud/WebDAV, HTTP) -----------------------
+
+const listBridgeSources = (req, res) => {
+  const { user } = requireUser(req);
+  json(res, 200, { sources: mediaBridge.listSources(user.id) });
+};
+
+const addBridgeSource = async (req, res) => {
+  const { user } = requireUser(req);
+  const body = await readJson(req);
+  const created = mediaBridge.registerSource({
+    ownerId: user.id,
+    kind: body.kind,
+    label: body.label,
+    baseUrl: body.baseUrl,
+    token: body.token,
+    username: body.username,
+    password: body.password,
+  });
+  if (!created.ok) return json(res, created.status, { error: created.error });
+  log.info('fonte de mídia conectada', { user: user.username, kind: created.source.kind });
+  json(res, 201, { source: created.source });
+};
+
+const deleteBridgeSource = async (req, res) => {
+  const { user } = requireUser(req);
+  const body = await readJson(req);
+  if (!mediaBridge.removeSource(body.sourceId, user.id)) {
+    return json(res, 404, { error: 'Fonte de mídia não encontrada.' });
+  }
+  json(res, 200, { ok: true });
+};
+
+const browseBridgeSource = async (req, res) => {
+  const { user } = requireUser(req);
+  const body = await readJson(req);
+  const result = await mediaBridge.browse(body.sourceId, user.id, {
+    path: body.path,
+    parentId: body.parentId,
+  });
+  if (!result.ok) return json(res, result.status, { error: result.error });
+  json(res, 200, { items: result.items });
+};
+
+// Proxy de streaming com Range (206 Partial Content) para PC e Celular sem expor credenciais
+const streamBridgeMedia = async (req, res, url) => {
+  const token = url.searchParams.get('token');
+  await participantFromToken(token);
+  const sourceId = url.searchParams.get('sourceId');
+  const item = url.searchParams.get('item');
+  const resolved = mediaBridge.resolveStreamRequest(sourceId, item);
+  if (!resolved.ok) return json(res, resolved.status, { error: resolved.error });
+
+  const upstreamHeaders = { ...resolved.headers };
+  if (req.headers.range) upstreamHeaders.Range = req.headers.range;
+  const upstream = await fetch(resolved.url, { headers: upstreamHeaders });
+  if (!upstream.ok && upstream.status !== 206) {
+    return json(res, 502, { error: 'Não foi possível transmitir a mídia da fonte.' });
+  }
+
+  const outHeaders = { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' };
+  for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+    const v = upstream.headers.get(h);
+    if (v) outHeaders[h] = v;
+  }
+  res.writeHead(upstream.status, outHeaders);
+  if (!upstream.body) return res.end();
+  const reader = upstream.body.getReader();
+  req.on('close', () => reader.cancel().catch(() => {}));
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!res.write(value)) await new Promise((r) => res.once('drain', r));
+  }
+  res.end();
+};
+
+// --- Rede Mesh Headscale (solicitação, envio de convites e aprovação) ------
+
+const getMeshStatus = async (req, res) => {
+  requireAdmin(req);
+  const configured = headscale.isConfigured();
+  const nodesRes = configured ? await headscale.listNodes() : { ok: true, nodes: [] };
+  json(res, 200, {
+    configured,
+    nodes: nodesRes.ok ? nodesRes.nodes : [],
+    requests: headscale.listAccessRequests(),
+  });
+};
+
+const createMeshInvite = async (req, res) => {
+  requireAdmin(req);
+  const body = await readJson(req);
+  const created = await headscale.createInviteKey({ ttlHours: body.ttlHours, reusable: body.reusable });
+  if (!created.ok) return json(res, created.status, { error: created.error });
+  log.info('convite Headscale criado');
+  json(res, 201, { invite: created.invite });
+};
+
+const submitMeshRequest = async (req, res) => {
+  const ip = clientIp(req);
+  if (meshRequestLimiter.blocked(ip)) return json(res, 429, { error: 'Muitas solicitações. Aguarde alguns minutos.' });
+  meshRequestLimiter.fail(ip);
+  const body = await readJson(req);
+  const submitted = headscale.submitAccessRequest({ name: body.name, device: body.device, note: body.note });
+  if (!submitted.ok) return json(res, submitted.status, { error: submitted.error });
+  json(res, 201, { request: submitted.request, secret: submitted.secret });
+};
+
+const pollMeshRequest = async (req, res) => {
+  const body = await readJson(req);
+  const polled = headscale.pollAccessRequest(body.requestId, body.secret);
+  if (!polled.ok) return json(res, polled.status, { error: polled.error });
+  json(res, 200, polled);
+};
+
+const decideMeshRequest = async (req, res) => {
+  requireAdmin(req);
+  const body = await readJson(req);
+  if (body.approve === true) {
+    const approved = await headscale.approveAccessRequest(body.requestId, { ttlHours: body.ttlHours });
+    if (!approved.ok) return json(res, approved.status, { error: approved.error });
+    log.info('solicitação de acesso Headscale aprovada');
+    return json(res, 200, { ok: true, invite: approved.invite });
+  }
+  const rejected = headscale.rejectAccessRequest(body.requestId);
+  if (!rejected.ok) return json(res, rejected.status, { error: rejected.error });
+  log.info('solicitação de acesso Headscale recusada');
+  json(res, 200, { ok: true });
+};
+
 // Saúde do serviço para o healthcheck do Docker: app de pé e LiveKit respondendo
 const healthz = async (req, res) => {
   try {
@@ -2013,6 +2154,15 @@ const routes = {
   'GET /api/time': getTime,
   'POST /api/rooms/watchparty/state': getWatchPartyState,
   'POST /api/rooms/watchparty/action': handleWatchPartyAction,
+  'GET /api/bridge/sources': listBridgeSources,
+  'POST /api/bridge/sources': addBridgeSource,
+  'POST /api/bridge/sources/delete': deleteBridgeSource,
+  'POST /api/bridge/browse': browseBridgeSource,
+  'GET /api/admin/mesh/status': getMeshStatus,
+  'POST /api/admin/mesh/invites': createMeshInvite,
+  'POST /api/admin/mesh/requests/decide': decideMeshRequest,
+  'POST /api/mesh/request': submitMeshRequest,
+  'POST /api/mesh/poll': pollMeshRequest,
   'GET /healthz': healthz,
 };
 
@@ -2040,6 +2190,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Método não permitido.' });
 
+    if (p === '/api/bridge/stream' && req.method === 'GET') return await streamBridgeMedia(req, res, url);
     if (PAGES[p]) return await serveFile(res, path.join(PUBLIC_DIR, PAGES[p]));
     if (LEGACY_PAGES[p]) return send(res, 301, '', { Location: LEGACY_PAGES[p] + url.search, 'Cache-Control': 'no-store' });
     if (ROOT_FILES[p]) return await serveFile(res, path.join(PUBLIC_DIR, ROOT_FILES[p]));

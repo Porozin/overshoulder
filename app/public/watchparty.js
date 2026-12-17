@@ -182,6 +182,19 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     });
   };
 
+  // Ponte bidirecional com o App Desktop (navegador interno Netflix/MUBI/YouTube/Jellyfin)
+  const onDesktopMessage = (event) => {
+    const msg = event.data;
+    if (!msg || msg.source !== 'overshoulder-desktop' || msg.type !== 'video-event') return;
+    if (!canControl() || isApplyingRemote) return;
+    const p = msg.payload ?? {};
+    if (p.event === 'play') dispatchAction('play', { positionSec: p.currentTime });
+    else if (p.event === 'pause') dispatchAction('pause', { positionSec: p.currentTime });
+    else if (p.event === 'seeked') dispatchAction('seek', { positionSec: p.currentTime });
+    else if (p.event === 'ratechange') dispatchAction('rate', { rate: p.rate });
+  };
+  window.addEventListener('message', onDesktopMessage);
+
   // Escuta eventos instantâneos via LiveKit Text Streams (valida remetente contra controlMode)
   room.registerTextStreamHandler('watchparty', async (reader, info) => {
     try {
@@ -190,6 +203,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
       const raw = await reader.readAll();
       const parsed = JSON.parse(raw);
       applySnapshot(parsed);
+      window.postMessage({ source: 'overshoulder-room', type: 'watchparty-snapshot', payload: parsed }, '*');
     } catch {}
   });
 
@@ -260,6 +274,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
 
   return {
     destroy() {
+      window.removeEventListener('message', onDesktopMessage);
       clearInterval(driftTimer);
       clearTimeout(syncGuardTimer);
       player.destroy();

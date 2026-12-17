@@ -1,0 +1,169 @@
+import crypto from 'node:crypto';
+
+export const BRIDGE_KINDS = ['jellyfin', 'webdav', 'http'];
+const PLAYABLE_EXT_RE = /\.(mp4|webm|mkv|m4v|ogv|ogg|m3u8|mp3|wav)$/i;
+const SAFE_JELLYFIN_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+const normalizeRelativePath = (rawPath) => {
+  if (typeof rawPath !== 'string') return null;
+  const cleaned = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const segments = cleaned.split('/').filter(Boolean);
+  if (segments.some((s) => s === '.' || s === '..')) return null;
+  return segments.map((s) => encodeURIComponent(decodeURIComponent(s))).join('/');
+};
+
+export const parseWebDavPropfind = (xml, currentHref = '/') => {
+  if (typeof xml !== 'string') return [];
+  const items = [];
+  const normCurrent = currentHref.replace(/\/+$/, '');
+  const responseRe = /<(?:\w+:)?response\b[^>]*>([\s\S]*?)<\/(?:\w+:)?response>/gi;
+  let match;
+  while ((match = responseRe.exec(xml)) !== null) {
+    const block = match[1];
+    const hrefMatch = block.match(/<(?:\w+:)?href\b[^>]*>([\s\S]*?)<\/(?:\w+:)?href>/i);
+    if (!hrefMatch) continue;
+    const href = hrefMatch[1].trim();
+    const normHref = href.replace(/\/+$/, '');
+    if (normHref === normCurrent) continue;
+
+    const isCollection = /<(?:\w+:)?collection\b/i.test(block) || href.endsWith('/');
+    const leaf = decodeURIComponent(normHref.split('/').filter(Boolean).pop() || '');
+    if (!leaf) continue;
+    if (!isCollection && !PLAYABLE_EXT_RE.test(leaf)) continue;
+
+    items.push({
+      id: href,
+      name: leaf,
+      type: isCollection ? 'folder' : 'video',
+    });
+  }
+  return items;
+};
+
+const toPublicSource = (s) => ({
+  id: s.id,
+  kind: s.kind,
+  label: s.label,
+  createdAt: s.createdAt,
+});
+
+const authHeadersFor = (source) => {
+  if (source.kind === 'jellyfin' && source.token) {
+    return { 'X-Emby-Token': source.token };
+  }
+  if ((source.kind === 'webdav' || source.kind === 'http') && source.username) {
+    const encoded = Buffer.from(`${source.username}:${source.password ?? ''}`).toString('base64');
+    return { Authorization: `Basic ${encoded}` };
+  }
+  return {};
+};
+
+export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
+  const sources = new Map();
+
+  const registerSource = ({ ownerId, kind, label, baseUrl, token = '', username = '', password = '' }) => {
+    if (!BRIDGE_KINDS.includes(kind)) return { ok: false, status: 400, error: 'Tipo de fonte de mídia inválido.' };
+    if (typeof baseUrl !== 'string' || !baseUrl.trim()) return { ok: false, status: 400, error: 'Endereço da fonte inválido.' };
+
+    let parsed;
+    try {
+      parsed = new URL(baseUrl.trim());
+    } catch {
+      return { ok: false, status: 400, error: 'Endereço da fonte inválido.' };
+    }
+    if (!['https:', 'http:'].includes(parsed.protocol)) {
+      return { ok: false, status: 400, error: 'Use HTTP ou HTTPS para a fonte de mídia.' };
+    }
+
+    const id = crypto.randomBytes(8).toString('hex');
+    const source = {
+      id,
+      ownerId,
+      kind,
+      label: (typeof label === 'string' && label.trim() ? label.trim() : parsed.hostname).slice(0, 60),
+      baseUrl: parsed.toString().replace(/\/+$/, ''),
+      token: typeof token === 'string' ? token.trim() : '',
+      username: typeof username === 'string' ? username.trim() : '',
+      password: typeof password === 'string' ? password : '',
+      createdAt: Date.now(),
+    };
+    sources.set(id, source);
+    return { ok: true, source: toPublicSource(source) };
+  };
+
+  const listSources = (ownerId) =>
+    [...sources.values()].filter((s) => s.ownerId === ownerId).map(toPublicSource);
+
+  const removeSource = (sourceId, ownerId) => {
+    const s = sources.get(sourceId);
+    if (!s || s.ownerId !== ownerId) return false;
+    sources.delete(sourceId);
+    return true;
+  };
+
+  const browse = async (sourceId, ownerId, { path: relPath = '', parentId = null } = {}) => {
+    const source = sources.get(sourceId);
+    if (!source || source.ownerId !== ownerId) {
+      return { ok: false, status: 404, error: 'Fonte de mídia não encontrada.' };
+    }
+
+    if (source.kind === 'jellyfin') {
+      const q = new URLSearchParams({
+        Recursive: parentId ? 'false' : 'false',
+        Fields: 'RunTimeTicks',
+        ...(parentId && SAFE_JELLYFIN_ID_RE.test(parentId) ? { ParentId: parentId } : {}),
+      });
+      const res = await fetchImpl(`${source.baseUrl}/Items?${q}`, { headers: authHeadersFor(source) });
+      if (!res.ok) return { ok: false, status: 502, error: 'Não foi possível consultar o servidor Jellyfin.' };
+      const data = await res.json();
+      const items = (data.Items ?? []).map((item) => ({
+        id: String(item.Id),
+        name: String(item.Name ?? 'Sem título'),
+        type: ['Folder', 'CollectionFolder', 'Series', 'Season', 'UserView'].includes(item.Type) ? 'folder' : 'video',
+        durationSec: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 10_000_000) : null,
+      }));
+      return { ok: true, items };
+    }
+
+    if (source.kind === 'webdav') {
+      const safePath = normalizeRelativePath(relPath);
+      if (safePath === null) return { ok: false, status: 400, error: 'Caminho inválido.' };
+      const targetUrl = safePath ? `${source.baseUrl}/${safePath}` : `${source.baseUrl}/`;
+      const res = await fetchImpl(targetUrl, {
+        method: 'PROPFIND',
+        headers: { ...authHeadersFor(source), Depth: '1' },
+      });
+      if (!res.ok) return { ok: false, status: 502, error: 'Não foi possível listar o servidor WebDAV/Nextcloud.' };
+      const xml = await res.text();
+      return { ok: true, items: parseWebDavPropfind(xml, new URL(targetUrl).pathname) };
+    }
+
+    return { ok: false, status: 400, error: 'Listagem não disponível para este tipo de fonte.' };
+  };
+
+  const resolveStreamRequest = (sourceId, itemPathOrId) => {
+    const source = sources.get(sourceId);
+    if (!source) return { ok: false, status: 404, error: 'Fonte de mídia não encontrada.' };
+
+    if (source.kind === 'jellyfin') {
+      if (typeof itemPathOrId !== 'string' || !SAFE_JELLYFIN_ID_RE.test(itemPathOrId)) {
+        return { ok: false, status: 400, error: 'Item do Jellyfin inválido.' };
+      }
+      return {
+        ok: true,
+        url: `${source.baseUrl}/Videos/${itemPathOrId}/stream?static=true`,
+        headers: authHeadersFor(source),
+      };
+    }
+
+    const safePath = normalizeRelativePath(itemPathOrId);
+    if (!safePath) return { ok: false, status: 400, error: 'Caminho de arquivo inválido.' };
+    return {
+      ok: true,
+      url: `${source.baseUrl}/${safePath}`,
+      headers: authHeadersFor(source),
+    };
+  };
+
+  return { registerSource, listSources, removeSource, browse, resolveStreamRequest };
+};
