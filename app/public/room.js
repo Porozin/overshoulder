@@ -24,6 +24,7 @@ import { mountRoomList } from '/static/room-list.js';
 import { api, copyText } from '/static/ui.js';
 import { mountButtonFeedback } from '/static/button-fx.js';
 import { mountShortcuts } from '/static/shortcuts.js';
+import { mountWatchParty } from '/static/watchparty.js';
 
 translatePage();
 mountLanguageSwitch();
@@ -228,7 +229,8 @@ let watching = null;
 let voiceOnly = storage.get(localStorage, 'voice-only') === '1';
 // A tira de quem está na voz fica sobre a transmissão: cada pessoa pode escondê-la (fica guardado no navegador)
 let voiceStripHidden = storage.get(localStorage, 'voice-strip-hidden') === '1';
-const voiceOnlyOn = () => voiceOnly && meta.type === 'together';
+const isVoiceRoom = () => meta.type === 'together' || meta.type === 'watchparty';
+const voiceOnlyOn = () => voiceOnly && isVoiceRoom();
 let mainTrack = null;
 let pipTrack = null;
 let pipHidden = false;
@@ -494,11 +496,11 @@ const checkNetwork = (summary) => {
 
 // Quem está na chamada de voz. Em "Jogando juntos" todos; na Live, só quem tem microfone (ligado ou mudo)
 const micOf = (p) => p.getTrackPublication(Track.Source.Microphone);
-const inCall = (p) => meta.type === 'together' || !!micOf(p);
-// O ícone de microfone mudo: em "Jogando juntos" vale para quem está sem microfone ligado; na Live, só quem o silenciou
+const inCall = (p) => isVoiceRoom() || !!micOf(p);
+// O ícone de microfone mudo: em "Jogando juntos" e "Assistir juntos" vale para quem está sem microfone ligado; na Live, só quem o silenciou
 const showMuted = (p) => {
   const mic = micOf(p);
-  return meta.type === 'together' ? !mic || mic.isMuted : !!mic && mic.isMuted;
+  return isVoiceRoom() ? !mic || mic.isMuted : !!mic && mic.isMuted;
 };
 
 // Círculo com a letra da pessoa. Falando: anel verde e ondas que saem do círculo. Mudo: microfone cortado
@@ -855,6 +857,28 @@ const connect = async (name) => {
   await room.setE2EEEnabled(true);
   // Assinatura manual: cada um recebe só a tela que escolheu assistir
   await room.connect(data.url, data.token, { autoSubscribe: false });
+  if (meta.type === 'watchparty') {
+    overlay.hidden = true;
+    mountWatchParty({
+      room,
+      token: data.token,
+      isHost,
+      toast,
+      elements: {
+        container: $('wp-stage'),
+        videoEl: $('wp-video'),
+        urlInput: $('wp-url'),
+        loadBtn: $('wp-load'),
+        queueBtn: $('wp-queue-add'),
+        nextBtn: $('wp-next'),
+        controlSelect: $('wp-control-mode'),
+        statusEl: $('wp-status'),
+        titleEl: $('wp-title'),
+        queueList: $('wp-queue'),
+        unlockBtn: $('wp-unlock'),
+      },
+    });
+  }
   watchConnection();
 };
 

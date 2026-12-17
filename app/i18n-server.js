@@ -103,6 +103,22 @@ const EN = {
   'A senha não pode conter o nome de usuário.': 'The password cannot contain the username.',
   'A sala está cheia. Tente de novo daqui a pouco.': 'The room is full. Try again in a little while.',
   'Só a sala Jogando juntos tem essa opção.': 'Only Playing together rooms have this option.',
+  'Esta sala não está no modo Assistir juntos.': 'This room is not in Watch Party mode.',
+  'Muitas ações em seguida. Aguarde um instante.': 'Too many actions in a row. Wait a moment.',
+  'URL de mídia inválida.': 'Invalid media URL.',
+  'URL não pode conter credenciais.': 'URL cannot contain credentials.',
+  'Use uma URL HTTPS válida.': 'Use a valid HTTPS URL.',
+  'Formato de mídia não suportado. Use link do YouTube, MP4, WebM, HLS (.m3u8) ou Vimeo.': 'Unsupported media format. Use a YouTube, MP4, WebM, HLS (.m3u8), or Vimeo link.',
+  'Só o anfitrião pode mudar o modo de controle.': 'Only the host can change the control mode.',
+  'Só o anfitrião controla a reprodução nesta sala.': 'Only the host controls playback in this room.',
+  'Modo de controle inválido.': 'Invalid control mode.',
+  'Modo de exibição inválido.': 'Invalid display mode.',
+  'Nenhum vídeo carregado.': 'No video loaded.',
+  'Posição de tempo inválida.': 'Invalid timestamp position.',
+  'Velocidade inválida.': 'Invalid playback speed.',
+  'A fila está cheia.': 'The queue is full.',
+  'Item não encontrado na fila.': 'Item not found in queue.',
+  'Ação de reprodução inválida.': 'Invalid playback action.',
 };
 
 // Mensagens com partes variáveis

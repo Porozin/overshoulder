@@ -763,6 +763,26 @@ const EN = {
   'Animais e natureza': 'Animals and nature',
   'Comida e bebida': 'Food and drink',
   'Objetos e viagem': 'Objects and travel',
+
+  // --- watch party (assistir juntos)
+  'Assistir juntos': 'Watch Party',
+  'Sincronize vídeos com voz e chat sem precisar compartilhar tela.': 'Sync videos with voice and chat without needing to share your screen.',
+  'Cole um link de vídeo MP4 ou WebM para assistir juntos': 'Paste an MP4 or WebM video link to watch together',
+  'Aguardando vídeo': 'Waiting for video',
+  'Quem controla a reprodução': 'Who controls playback',
+  'Só anfitrião controla': 'Host only',
+  'Todos controlam': 'Everyone controls',
+  'Clique para sincronizar e ativar som': 'Click to sync and unmute',
+  'https://.../video.mp4 ou .webm': 'https://.../video.mp4 or .webm',
+  'Link do vídeo': 'Video link',
+  Carregar: 'Load',
+  'Adicionar à fila': 'Add to queue',
+  Próximo: 'Next',
+  'Fila de vídeos': 'Video queue',
+  'Remover da fila': 'Remove from queue',
+  'Sincronizado · Tocando': 'Synced · Playing',
+  'Sincronizado · Pausado': 'Synced · Paused',
+  'Provedor em breve (use MP4/WebM por enquanto)': 'Provider coming soon (use MP4/WebM for now)',
 };
 
 export const LANGS = ['pt-BR', 'en'];

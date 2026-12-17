@@ -24,6 +24,7 @@ import { authorizationUrl, discover, finishLogin, forgetDiscovery, newAttempt, v
 import { createUpdateChecker, DEFAULT_URL as UPDATE_DEFAULT_URL, INSTALL_METHODS, parseVersion } from './update-check.js';
 import { createUsageMeter } from './usage.js';
 import { newRecoveryCodes, newSecret, normalizeRecoveryCode, otpauthUri, verifyCode } from './totp.js';
+import { applyWatchPartyAction, createWatchPartyState, getWatchPartySnapshot } from './watchparty.js';
 
 const env = (name, fallback) => {
   const v = process.env[name] ?? fallback;
@@ -138,7 +139,9 @@ const roomCodes = new Map(); // código público de um convite → { name, invit
 // Ingressos: quem entrou guarda um no navegador e volta sem gastar o convite de novo, mesmo se o
 // link tiver sido trocado depois. Só o hash fica no servidor.
 const roomTickets = new Map(); // hash do ingresso → { name, inviteId }
-const ROOM_TYPES = ['together', 'live'];
+const ROOM_TYPES = ['together', 'live', 'watchparty'];
+const isVoiceRoom = (type) => type === 'together' || type === 'watchparty';
+const watchPartyLimiter = createLimiter({ max: 60, windowMs: 60_000 });
 const SCREEN_SOURCES = [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO, TrackSource.CAMERA];
 const HOST_SOURCES = [TrackSource.MICROPHONE, ...SCREEN_SOURCES];
 const tokenVerifier = new TokenVerifier(API_KEY, API_SECRET);
@@ -1157,6 +1160,7 @@ const newRoomState = ({ name, owner, type, openScreens, requireSso, fixed = fals
   waiting: false,
   // Limite de pessoas próprio da sala (null: o do servidor), ajustável pelo anfitrião durante a live
   maxParticipants: null,
+  watchParty: type === 'watchparty' ? createWatchPartyState() : null,
   ...freshRoomState(),
 });
 
@@ -1327,10 +1331,10 @@ const hostRoom = async ({ roomId, hostKey }) => {
 };
 
 // O que cada participante pode fazer, pelo tipo da sala e pelo que o anfitrião liberou:
-// "Jogando juntos": todos falam; mostrar a tela é livre ou liberado pelo anfitrião.
+// "Jogando juntos" e "Assistir juntos": todos falam; mostrar a tela é livre ou liberado pelo anfitrião.
 // "Live": só fala e mostra a tela quem o anfitrião liberou (mostrar a tela inclui falar).
-const canSpeak = (room, id) => room.type === 'together' || room.speakers.has(id) || room.sharers.has(id);
-const canShare = (room, id) => (room.type === 'together' && room.openScreens) || room.sharers.has(id);
+const canSpeak = (room, id) => isVoiceRoom(room.type) || room.speakers.has(id) || room.sharers.has(id);
+const canShare = (room, id) => (isVoiceRoom(room.type) && room.openScreens) || room.sharers.has(id);
 
 const viewerPermission = (room, identity) => {
   const sources = [
@@ -1429,7 +1433,7 @@ const roomOptions = (body) => {
   if (!ROOM_TYPES.includes(type)) throw new HttpError(400, 'Tipo de sala inválido.');
   if (body.openScreens !== undefined && typeof body.openScreens !== 'boolean')
     throw new HttpError(400, 'openScreens deve ser verdadeiro ou falso.');
-  const openScreens = type === 'together' && (body.openScreens ?? true);
+  const openScreens = isVoiceRoom(type) && (body.openScreens ?? (type === 'together'));
   const sso = ssoSettings();
   // Sem SSO configurado, nenhuma sala exige; com "todas exigem", nenhuma fica aberta
   const requireSso = ssoReady() && (sso.forceRooms || (body.requireSso ?? sso.roomsDefault));
@@ -1828,7 +1832,7 @@ const setAllowRequests = async (req, res) => {
 const setOpenScreens = async (req, res) => {
   const body = await readJson(req);
   const { name, room } = await hostRoom(body);
-  if (room.type !== 'together') return json(res, 400, { error: 'Só a sala Jogando juntos tem essa opção.' });
+  if (!isVoiceRoom(room.type)) return json(res, 400, { error: 'Só a sala Jogando juntos tem essa opção.' });
   if (typeof body.enabled !== 'boolean') return json(res, 400, { error: 'enabled deve ser verdadeiro ou falso.' });
   room.openScreens = body.enabled;
   if (room.openScreens) for (const [key, r] of room.requests) if (r.kind === 'screen') room.requests.delete(key);
@@ -1889,6 +1893,41 @@ const kick = async (req, res) => {
   persistRoom(room);
   log.info('participante removido da sala');
   json(res, 200, { roomId: room.code, inviteRotated: invite.id });
+};
+
+// Relógio do servidor para calibração de sincronização (Watch Party)
+const getTime = (req, res) => json(res, 200, { serverTime: Date.now() });
+
+const getWatchPartyState = async (req, res) => {
+  const body = await readJson(req);
+  const { room } = await participantFromToken(body.token);
+  if (room.type !== 'watchparty' || !room.watchParty) {
+    return json(res, 400, { error: 'Esta sala não está no modo Assistir juntos.' });
+  }
+  json(res, 200, getWatchPartySnapshot(room.watchParty));
+};
+
+const handleWatchPartyAction = async (req, res) => {
+  const body = await readJson(req);
+  const { room, identity, name } = await participantFromToken(body.token);
+  if (room.type !== 'watchparty' || !room.watchParty) {
+    return json(res, 400, { error: 'Esta sala não está no modo Assistir juntos.' });
+  }
+  const limiterKey = `${clientIp(req)}|${identity}`;
+  if (watchPartyLimiter.blocked(limiterKey)) {
+    return json(res, 429, { error: 'Muitas ações em seguida. Aguarde um instante.' });
+  }
+  watchPartyLimiter.fail(limiterKey);
+  const result = applyWatchPartyAction(room.watchParty, {
+    action: body.action,
+    isHost: identity.startsWith('h-'),
+    actorId: identity,
+    actorName: name,
+    payload: body.payload && typeof body.payload === 'object' ? body.payload : {},
+    allowHttpLocal: process.env.TLS === 'local' || PUBLIC_ORIGIN.startsWith('http://127.0.0.1') || PUBLIC_ORIGIN.startsWith('http://localhost'),
+  });
+  if (!result.ok) return json(res, result.status, { error: result.error });
+  json(res, 200, result.snapshot);
 };
 
 // Saúde do serviço para o healthcheck do Docker: app de pé e LiveKit respondendo
@@ -1967,6 +2006,9 @@ const routes = {
   'POST /api/rooms/limit': setRoomLimit,
   'POST /api/rooms/layout': setLayout,
   'POST /api/rooms/kick': kick,
+  'GET /api/time': getTime,
+  'POST /api/rooms/watchparty/state': getWatchPartyState,
+  'POST /api/rooms/watchparty/action': handleWatchPartyAction,
   'GET /healthz': healthz,
 };
 

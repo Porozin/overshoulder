@@ -10,6 +10,8 @@ Este repositório é um fork do [Overshoulder](https://github.com/dionatansimion
 
 - [PLANEJAMENTO.md](PLANEJAMENTO.md) — Visão de produto, comparativo com o Rave, escopo, restrições técnicas (DRM) e roadmap por milestones.
 - [ARQUITETURA.md](ARQUITETURA.md) — Desenho técnico integrado à stack real do Overshoulder (`app/server.js`, `app/public/room.js`, LiveKit Text Streams, segurança e testes).
+- [GLOSSARY.md](GLOSSARY.md) — Vocabulário oficial do domínio Watch Party.
+- [REFERENCE.md](REFERENCE.md) — Referência pública dos módulos (`watchparty.js`, `sync-engine.js`, `players/html5.js`) e endpoints HTTP.
 - [ISSUES.md](ISSUES.md) — Índice geral do backlog com 15 issues organizadas por milestone, prioridade e labels.
 - [issues/](issues/) — Especificação individual de cada issue (pronta para importação no GitHub).
 

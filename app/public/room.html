@@ -159,6 +159,29 @@
       <div id="screens" class="screens" role="tablist" aria-label="Telas ao vivo" hidden></div>
 
       <div id="player" class="player">
+        <section id="wp-stage" class="wp-stage" aria-label="Assistir juntos" hidden>
+          <div class="wp-bar">
+            <div class="wp-meta">
+              <strong id="wp-title">Cole um link de vídeo MP4 ou WebM para assistir juntos</strong>
+              <span id="wp-status" class="muted small">Aguardando vídeo</span>
+            </div>
+            <select id="wp-control-mode" class="wp-select" aria-label="Quem controla a reprodução" hidden>
+              <option value="host">Só anfitrião controla</option>
+              <option value="everyone">Todos controlam</option>
+            </select>
+          </div>
+          <div class="wp-video-wrap">
+            <video id="wp-video" class="wp-video" controls playsinline></video>
+            <button id="wp-unlock" type="button" class="wp-unlock" hidden>Clique para sincronizar e ativar som</button>
+          </div>
+          <div class="wp-controls">
+            <input id="wp-url" type="url" placeholder="https://.../video.mp4 ou .webm" aria-label="Link do vídeo">
+            <button id="wp-load" type="button">Carregar</button>
+            <button id="wp-queue-add" type="button" class="secondary">Adicionar à fila</button>
+            <button id="wp-next" type="button" class="secondary" disabled>Próximo</button>
+          </div>
+          <ul id="wp-queue" class="wp-queue" aria-label="Fila de vídeos"></ul>
+        </section>
         <video id="video" playsinline autoplay muted></video>
         <video id="pip" class="pip pip-br pip-m" playsinline autoplay muted hidden></video>
         <!-- Ninguém transmitindo (sala só de voz): quem está na sala, com destaque para quem fala -->

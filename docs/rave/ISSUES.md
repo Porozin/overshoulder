@@ -4,14 +4,14 @@ Total de **15 issues** organizadas em **4 Milestones**. Cada issue está detalha
 
 ---
 
-## Milestone 1: Fundação & Motor de Sincronização (MVP Core)
+## Milestone 1: Fundação & Motor de Sincronização (MVP Core) — ✅ Implementada
 
-| # | Título | Prioridade | Labels | Arquivo |
-|---|---|---|---|---|
-| 001 | Adicionar tipo de sala `watchparty` ("Assistir juntos") no backend e UI | P0 (Crítica) | `feat`, `backend`, `frontend`, `milestone-1` | [001-tipo-sala-watchparty.md](issues/001-tipo-sala-watchparty.md) |
-| 002 | Criar estado autoritativo de mídia e endpoints REST de controle no `server.js` | P0 (Crítica) | `feat`, `backend`, `milestone-1` | [002-estado-midia-api.md](issues/002-estado-midia-api.md) |
-| 003 | Implementar motor de sincronização (`sync-engine.js`) com calibração de relógio e correção de drift | P0 (Crítica) | `feat`, `frontend`, `sync`, `milestone-1` | [003-motor-sincronizacao.md](issues/003-motor-sincronizacao.md) |
-| 004 | Criar adaptador de Player HTML5 (`MP4/WebM`) e interface base de players | P0 (Crítica) | `feat`, `frontend`, `player`, `milestone-1` | [004-player-html5.md](issues/004-player-html5.md) |
+| # | Título | Status | Prioridade | Labels | Arquivo |
+|---|---|---|---|---|---|
+| 001 | Adicionar tipo de sala `watchparty` ("Assistir juntos") no backend e UI | ✅ Concluída | P0 (Crítica) | `feat`, `backend`, `frontend`, `milestone-1` | [001-tipo-sala-watchparty.md](issues/001-tipo-sala-watchparty.md) |
+| 002 | Criar estado autoritativo de mídia e endpoints REST de controle no `server.js` | ✅ Concluída | P0 (Crítica) | `feat`, `backend`, `milestone-1` | [002-estado-midia-api.md](issues/002-estado-midia-api.md) |
+| 003 | Implementar motor de sincronização (`sync-engine.js`) com calibração de relógio e correção de drift | ✅ Concluída | P0 (Crítica) | `feat`, `frontend`, `sync`, `milestone-1` | [003-motor-sincronizacao.md](issues/003-motor-sincronizacao.md) |
+| 004 | Criar adaptador de Player HTML5 (`MP4/WebM`) e interface base de players | ✅ Concluída | P0 (Crítica) | `feat`, `frontend`, `player`, `milestone-1` | [004-player-html5.md](issues/004-player-html5.md) |
 
 ## Milestone 2: Fontes de Mídia & Fila Compartilhada
 

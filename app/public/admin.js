@@ -464,7 +464,7 @@ const loadFixedRooms = async () => {
       const key = getKey(r.id);
       const viewerLink = () => `${location.origin}/r/${r.roomId}#k=${getKey(r.id)}`;
       const status = [
-        t(r.type === 'together' ? 'Jogando juntos' : 'Live'),
+        t(r.type === 'together' ? 'Jogando juntos' : r.type === 'watchparty' ? 'Assistir juntos' : 'Live'),
         r.online ? t('{n} pessoa(s) agora', { n: r.online }) : t('vazia'),
         key ? null : t('chave em outro navegador'),
       ].filter(Boolean);
