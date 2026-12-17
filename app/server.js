@@ -141,7 +141,7 @@ const roomCodes = new Map(); // código público de um convite → { name, invit
 const roomTickets = new Map(); // hash do ingresso → { name, inviteId }
 const ROOM_TYPES = ['together', 'live', 'watchparty'];
 const isVoiceRoom = (type) => type === 'together' || type === 'watchparty';
-const watchPartyLimiter = createLimiter({ max: 60, windowMs: 60_000 });
+const watchPartyLimiter = createLimiter({ max: 120, windowMs: 60_000 });
 const SCREEN_SOURCES = [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO, TrackSource.CAMERA];
 const HOST_SOURCES = [TrackSource.MICROPHONE, ...SCREEN_SOURCES];
 const tokenVerifier = new TokenVerifier(API_KEY, API_SECRET);
@@ -170,7 +170,7 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
     // discord.com: o anfitrião anuncia a sala no Discord direto do navegador (o servidor não vê o link)
-    `media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ${LIVEKIT_ORIGIN} https://discord.com; ` +
+    `media-src 'self' blob: https:${process.env.TLS === 'local' ? ' http:' : ''}; worker-src 'self' blob:; connect-src 'self' ${LIVEKIT_ORIGIN} https://discord.com; ` +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
@@ -1918,15 +1918,19 @@ const handleWatchPartyAction = async (req, res) => {
     return json(res, 429, { error: 'Muitas ações em seguida. Aguarde um instante.' });
   }
   watchPartyLimiter.fail(limiterKey);
+  if (body.payload !== undefined && (typeof body.payload !== 'object' || body.payload === null || Array.isArray(body.payload))) {
+    return json(res, 400, { error: 'Ação de reprodução inválida.' });
+  }
   const result = applyWatchPartyAction(room.watchParty, {
     action: body.action,
     isHost: identity.startsWith('h-'),
     actorId: identity,
     actorName: name,
-    payload: body.payload && typeof body.payload === 'object' ? body.payload : {},
-    allowHttpLocal: process.env.TLS === 'local' || PUBLIC_ORIGIN.startsWith('http://127.0.0.1') || PUBLIC_ORIGIN.startsWith('http://localhost'),
+    payload: body.payload ?? {},
+    allowHttpLocal: process.env.TLS === 'local',
   });
   if (!result.ok) return json(res, result.status, { error: result.error });
+  log.info('watchparty ação', { acao: body.action, seq: result.snapshot.playback.seq });
   json(res, 200, result.snapshot);
 };
 
@@ -2044,7 +2048,7 @@ const server = http.createServer(async (req, res) => {
       const name = p.slice('/vendor/'.length);
       if (VENDOR_FILES.has(name)) return await serveFile(res, path.join(VENDOR_DIR, name));
     }
-    if (/^\/static\/[a-z0-9-]+(\.[a-z0-9]+)+$/.test(p)) return await serveFile(res, path.join(PUBLIC_DIR, p.slice('/static/'.length)));
+    if (/^\/static\/(?:players\/)?[a-z0-9-]+(\.[a-z0-9]+)+$/.test(p)) return await serveFile(res, path.join(PUBLIC_DIR, p.slice('/static/'.length)));
 
     send(res, 404, 'Não encontrado', { 'Content-Type': 'text/plain; charset=utf-8' });
   } catch (err) {

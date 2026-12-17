@@ -2,10 +2,18 @@
 
 export const createHtml5Player = (videoEl, { onPlay, onPause, onSeeked, onEnded, onAutoplayBlocked }) => {
   let currentUrl = null;
+  let pendingMetaHandler = null;
+  let suppressSeekOnce = false;
 
   const handlePlay = () => onPlay?.(videoEl.currentTime || 0);
   const handlePause = () => onPause?.(videoEl.currentTime || 0);
-  const handleSeeked = () => onSeeked?.(videoEl.currentTime || 0);
+  const handleSeeked = () => {
+    if (suppressSeekOnce) {
+      suppressSeekOnce = false;
+      return;
+    }
+    onSeeked?.(videoEl.currentTime || 0);
+  };
   const handleEnded = () => onEnded?.();
 
   videoEl.addEventListener('play', handlePlay);
@@ -15,6 +23,10 @@ export const createHtml5Player = (videoEl, { onPlay, onPause, onSeeked, onEnded,
 
   return {
     load(media, startSec = 0) {
+      if (pendingMetaHandler) {
+        videoEl.removeEventListener('loadedmetadata', pendingMetaHandler);
+        pendingMetaHandler = null;
+      }
       if (!media?.url) {
         currentUrl = null;
         videoEl.removeAttribute('src');
@@ -28,10 +40,15 @@ export const createHtml5Player = (videoEl, { onPlay, onPause, onSeeked, onEnded,
       }
       if (Number.isFinite(startSec) && startSec >= 0) {
         const applyStart = () => {
-          try { videoEl.currentTime = startSec; } catch {}
+          pendingMetaHandler = null;
+          suppressSeekOnce = true;
+          try { videoEl.currentTime = startSec; } catch { suppressSeekOnce = false; }
         };
         if (videoEl.readyState >= 1) applyStart();
-        else videoEl.addEventListener('loadedmetadata', applyStart, { once: true });
+        else {
+          pendingMetaHandler = applyStart;
+          videoEl.addEventListener('loadedmetadata', applyStart, { once: true });
+        }
       }
     },
 

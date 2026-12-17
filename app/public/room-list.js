@@ -4,14 +4,15 @@ import { t } from '/static/i18n.js';
 import { forgetRoom, getFixedKey, recentRooms, roomLink, setNickname } from '/static/rooms-local.js';
 import { $, api } from '/static/ui.js';
 
-const TYPE_LABEL = { together: 'Jogando juntos', live: 'Live' };
+const TYPE_LABEL = { together: 'Jogando juntos', live: 'Live', watchparty: 'Assistir juntos' };
 const when = (ms) => new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 
-// Ícones dos tipos, os mesmos de "Criar sala": controle (Jogando juntos) e antena (Live)
+// Ícones dos tipos, os mesmos de "Criar sala": controle (Jogando juntos), antena (Live) e play (Assistir juntos)
 const TYPE_ICON = {
   together:
     '<path d="M6 8h12a4 4 0 0 1 3.9 4.8l-.9 4.4a2.4 2.4 0 0 1-4.2 1L15 16H9l-1.8 2.2a2.4 2.4 0 0 1-4.2-1l-.9-4.4A4 4 0 0 1 6 8Z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/>',
   live: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>',
+  watchparty: '<polygon points="6 4 20 12 6 20 6 4"/>',
 };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

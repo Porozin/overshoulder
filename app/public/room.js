@@ -739,6 +739,8 @@ const wireRoomEvents = () => {
         $(id).hidden = true;
       voiceTrack?.stop();
       cameraTrack?.stop();
+      watchPartyHandle?.destroy();
+      watchPartyHandle = null;
     });
 
   room.registerTextStreamHandler('chat', async (reader, info) => {
@@ -857,28 +859,7 @@ const connect = async (name) => {
   await room.setE2EEEnabled(true);
   // Assinatura manual: cada um recebe só a tela que escolheu assistir
   await room.connect(data.url, data.token, { autoSubscribe: false });
-  if (meta.type === 'watchparty') {
-    overlay.hidden = true;
-    mountWatchParty({
-      room,
-      token: data.token,
-      isHost,
-      toast,
-      elements: {
-        container: $('wp-stage'),
-        videoEl: $('wp-video'),
-        urlInput: $('wp-url'),
-        loadBtn: $('wp-load'),
-        queueBtn: $('wp-queue-add'),
-        nextBtn: $('wp-next'),
-        controlSelect: $('wp-control-mode'),
-        statusEl: $('wp-status'),
-        titleEl: $('wp-title'),
-        queueList: $('wp-queue'),
-        unlockBtn: $('wp-unlock'),
-      },
-    });
-  }
+  watchPartyToken = data.token;
   watchConnection();
 };
 
@@ -910,11 +891,35 @@ function watchConnection() {
 
 let knownRequests = new Set();
 let knownLobby = new Set();
+let watchPartyToken = null;
+let watchPartyHandle = null;
 
 function applyMetadata() {
   try {
     meta = { type: 'live', openScreens: false, chat: true, recording: false, requests: [], lobby: [], ...JSON.parse(room.metadata || '{}') };
   } catch {}
+  if (meta.type === 'watchparty' && !watchPartyHandle && watchPartyToken) {
+    overlay.hidden = true;
+    watchPartyHandle = mountWatchParty({
+      room,
+      token: watchPartyToken,
+      isHost,
+      toast,
+      elements: {
+        container: $('wp-stage'),
+        videoEl: $('wp-video'),
+        urlInput: $('wp-url'),
+        loadBtn: $('wp-load'),
+        queueBtn: $('wp-queue-add'),
+        nextBtn: $('wp-next'),
+        controlSelect: $('wp-control-mode'),
+        statusEl: $('wp-status'),
+        titleEl: $('wp-title'),
+        queueList: $('wp-queue'),
+        unlockBtn: $('wp-unlock'),
+      },
+    });
+  }
   const input = $('chat-input');
   const blocked = !meta.chat && !isHost;
   input.disabled = blocked;

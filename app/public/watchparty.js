@@ -54,8 +54,10 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
       const nextSnap = await api('/api/rooms/watchparty/action', { token, action, payload });
       applySnapshot(nextSnap);
       await broadcastSnapshot(nextSnap);
+      return true;
     } catch (err) {
       toast?.(err.message);
+      return false;
     }
   };
 
@@ -129,9 +131,20 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     renderQueue();
   };
 
+  const isSafeMediaUrl = (url) => {
+    if (typeof url !== 'string') return false;
+    try {
+      const u = new URL(url);
+      return u.protocol === 'https:' || (u.protocol === 'http:' && location.protocol === 'http:');
+    } catch {
+      return false;
+    }
+  };
+
   const applySnapshot = (nextSnap) => {
     if (!nextSnap?.playback) return;
-    if (nextSnap.playback.seq < lastSeq) return;
+    if (nextSnap.playback.seq <= lastSeq) return;
+    if (nextSnap.current?.url && !isSafeMediaUrl(nextSnap.current.url)) return;
     lastSeq = nextSnap.playback.seq;
 
     const prevUrl = snapshot?.current?.url ?? null;
@@ -169,9 +182,11 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     });
   };
 
-  // Escuta eventos instantâneos via LiveKit Text Streams
-  room.registerTextStreamHandler('watchparty', async (reader) => {
+  // Escuta eventos instantâneos via LiveKit Text Streams (valida remetente contra controlMode)
+  room.registerTextStreamHandler('watchparty', async (reader, info) => {
     try {
+      const senderIsHost = Boolean(info?.identity?.startsWith('h-'));
+      if (!senderIsHost && snapshot?.controlMode !== 'everyone') return;
       const raw = await reader.readAll();
       const parsed = JSON.parse(raw);
       applySnapshot(parsed);
@@ -181,7 +196,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   // Loop periódico de correção suave de drift
   driftTimer = setInterval(() => {
     if (!snapshot?.current || snapshot.current.provider !== 'html5') return;
-    if (isApplyingRemote) return;
+    if (isApplyingRemote || (unlockBtn && !unlockBtn.hidden)) return;
     const expectedSec = projectPosition(snapshot.playback, getServerNow());
     const correction = decideSyncCorrection(
       player.getCurrentTime(),
@@ -200,18 +215,16 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
   }, DRIFT_INTERVAL_MS);
 
   // Eventos de UI
-  loadBtn?.addEventListener('click', () => {
+  loadBtn?.addEventListener('click', async () => {
     const url = urlInput?.value.trim();
     if (!url) return;
-    dispatchAction('load', { url, autoplay: true });
-    urlInput.value = '';
+    if (await dispatchAction('load', { url, autoplay: true })) urlInput.value = '';
   });
 
-  queueBtn?.addEventListener('click', () => {
+  queueBtn?.addEventListener('click', async () => {
     const url = urlInput?.value.trim();
     if (!url) return;
-    dispatchAction('queueAdd', { url });
-    urlInput.value = '';
+    if (await dispatchAction('queueAdd', { url })) urlInput.value = '';
   });
 
   nextBtn?.addEventListener('click', () => dispatchAction('next', {}));

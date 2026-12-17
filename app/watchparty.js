@@ -10,11 +10,11 @@ const MAX_RATE = 2.0;
 
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const VIMEO_ID_RE = /^\d{4,15}$/;
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 const isPrivateOrLocalHost = (host) => {
   if (LOCAL_HOSTS.has(host)) return true;
-  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+  return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host);
 };
 
 const extractYouTubeId = (url) => {
@@ -201,7 +201,10 @@ export const applyWatchPartyAction = (
 
     case 'play': {
       if (!state.current) return { ok: false, status: 400, error: 'Nenhum vídeo carregado.' };
-      const pos = validSec(payload.positionSec) ? payload.positionSec : projectPlayback(state.playback, now);
+      if (payload.positionSec !== undefined && !validSec(payload.positionSec)) {
+        return { ok: false, status: 400, error: 'Posição de tempo inválida.' };
+      }
+      const pos = payload.positionSec !== undefined ? payload.positionSec : projectPlayback(state.playback, now);
       state.playback.positionSec = pos;
       state.playback.state = 'playing';
       bump();
@@ -210,7 +213,10 @@ export const applyWatchPartyAction = (
 
     case 'pause': {
       if (!state.current) return { ok: false, status: 400, error: 'Nenhum vídeo carregado.' };
-      const pos = validSec(payload.positionSec) ? payload.positionSec : projectPlayback(state.playback, now);
+      if (payload.positionSec !== undefined && !validSec(payload.positionSec)) {
+        return { ok: false, status: 400, error: 'Posição de tempo inválida.' };
+      }
+      const pos = payload.positionSec !== undefined ? payload.positionSec : projectPlayback(state.playback, now);
       state.playback.positionSec = pos;
       state.playback.state = 'paused';
       bump();
