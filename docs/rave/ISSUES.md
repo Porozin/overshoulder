@@ -38,3 +38,12 @@ Total de **15 issues** organizadas em **4 Milestones**. Cada issue está detalha
 | 013 | Otimizar UX Mobile/PWA para Watch Party (autoplay 1-toque, modo cinema e chat sobreposto) | P1 (Alta) | `feat`, `frontend`, `mobile`, `milestone-4` | [013-ux-mobile-pwa.md](issues/013-ux-mobile-pwa.md) |
 | 014 | Hardening de segurança (validação de URLs, CSP, rate-limit) e tradução pt-BR/en | P0 (Crítica) | `security`, `i18n`, `milestone-4` | [014-seguranca-i18n.md](issues/014-seguranca-i18n.md) |
 | 015 | Criar suíte de testes automatizados (API, segurança e Playwright multi-usuário) | P0 (Crítica) | `test`, `ci`, `milestone-4` | [015-testes-automatizados.md](issues/015-testes-automatizados.md) |
+
+## Milestone 5: App Desktop (Navegador Interno) & Conectores Self-Hosted
+
+| # | Título | Prioridade | Labels | Arquivo |
+|---|---|---|---|---|
+| 016 | Criar App Desktop (Electron) com navegador interno estilo Rave e sync universal de vídeo | P0 (Crítica) | `feat`, `desktop`, `sync`, `milestone-5` | [016-desktop-navegador-interno.md](issues/016-desktop-navegador-interno.md) |
+| 017 | Implementar Media Bridge: Conector Jellyfin e Plex (Modo Anfitrião + Conta Própria) | P0 (Crítica) | `feat`, `backend`, `frontend`, `player`, `milestone-5` | [017-conector-jellyfin-plex.md](issues/017-conector-jellyfin-plex.md) |
+| 018 | Implementar Media Bridge: Conector Nextcloud / WebDAV e FTP / SFTP | P1 (Alta) | `feat`, `backend`, `frontend`, `player`, `milestone-5` | [018-conector-nextcloud-webdav-ftp.md](issues/018-conector-nextcloud-webdav-ftp.md) |
+| 019 | Aplicar identidade visual própria Cinema Dark + Neon sutil (Web App + Desktop) | P1 (Alta) | `feat`, `frontend`, `ux`, `milestone-5` | [019-identidade-cinema-dark.md](issues/019-identidade-cinema-dark.md) |

@@ -50,6 +50,8 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     ["milestone-2"]="fef2c0"
     ["milestone-3"]="d4c5f9"
     ["milestone-4"]="f9d0c4"
+    ["milestone-5"]="0e8a16"
+    ["desktop"]="1d76db"
   )
 
   for label in "${!LABELS[@]}"; do
@@ -61,7 +63,8 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     "M1 - Fundação & Motor de Sincronização" \
     "M2 - Fontes de Mídia & Fila Compartilhada" \
     "M3 - Modo Híbrido & Experiência Social" \
-    "M4 - Mobile PWA, Segurança & Qualidade"; do
+    "M4 - Mobile PWA, Segurança & Qualidade" \
+    "M5 - App Desktop & Conectores Self-Hosted"; do
     gh api "repos/${TARGET_REPO}/milestones" -f title="$ms" >/dev/null 2>&1 || true
   done
 

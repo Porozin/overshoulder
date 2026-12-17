@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch Party — Cinema Dark</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="nav-controls">
+      <button id="btn-back" type="button" class="icon-btn" title="Voltar">←</button>
+      <button id="btn-forward" type="button" class="icon-btn" title="Avançar">→</button>
+      <button id="btn-reload" type="button" class="icon-btn" title="Recarregar">↻</button>
+    </div>
+
+    <form id="url-form" class="url-form">
+      <input id="url-input" type="text" placeholder="Digite uma URL (YouTube, Netflix, MUBI, Jellyfin, Plex, Nextcloud...)" autocomplete="off">
+      <button type="submit" class="primary">Abrir</button>
+    </form>
+
+    <div class="sync-pill" id="sync-status">
+      <span class="dot"></span>
+      <span id="sync-label">Aguardando vídeo</span>
+    </div>
+
+    <button id="toggle-room" type="button" class="secondary" title="Mostrar/ocultar sala (voz e chat)">Sala</button>
+  </header>
+
+  <nav class="presets" id="presets" aria-label="Serviços rápidos"></nav>
+
+  <main class="workspace">
+    <section class="browser-pane">
+      <webview id="media-webview" partition="persist:media-browser" src="https://www.youtube.com" allowpopups></webview>
+    </section>
+
+    <aside class="room-pane" id="room-pane">
+      <form id="room-form" class="room-connect">
+        <input id="room-url" type="url" placeholder="Link da sala (ex: https://seu-servidor/r/...#k=...)">
+        <button type="submit" class="primary">Conectar</button>
+      </form>
+      <webview id="room-webview" partition="persist:watchparty-room" src="about:blank"></webview>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

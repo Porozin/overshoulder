@@ -1,0 +1,14 @@
+{
+  "name": "overshoulder-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App Desktop open-source estilo Rave com navegador interno (Netflix, MUBI, YouTube, Jellyfin, Plex, Nextcloud) integrado ao servidor self-hosted.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
