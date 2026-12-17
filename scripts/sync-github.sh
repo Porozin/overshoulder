@@ -28,6 +28,9 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     sleep 3
   fi
 
+  echo "==> Habilitando Issues no fork ${TARGET_REPO}..."
+  gh repo edit "$TARGET_REPO" --enable-issues >/dev/null 2>&1 || true
+
   echo "==> Enviando branch atual para origin..."
   git push -u origin main
 
