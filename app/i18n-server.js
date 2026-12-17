@@ -138,6 +138,7 @@ const EN = {
   'Solicitação não encontrada.': 'Request not found.',
   'Esta solicitação já foi decidida.': 'This request has already been decided.',
   'Muitas solicitações. Aguarde alguns minutos.': 'Too many requests. Wait a few minutes.',
+  'Mídia não autorizada nesta sala.': 'Media not authorized in this room.',
 };
 
 // Mensagens com partes variáveis

@@ -211,9 +211,18 @@ export const applyWatchPartyAction = (
     }
 
     case 'load': {
-      const parsed = parseMediaUrl(payload.url, { allowHttpLocal });
-      if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
-      state.current = makeItem(parsed.media, payload.title, actorName);
+      let media;
+      if (payload.external === true) {
+        if (typeof payload.url !== 'string' || !/^https?:\/\//i.test(payload.url.trim())) {
+          return { ok: false, status: 400, error: 'URL de mídia inválida.' };
+        }
+        media = { provider: 'external', url: payload.url.trim().slice(0, MAX_URL_LENGTH), mediaId: null };
+      } else {
+        const parsed = parseMediaUrl(payload.url, { allowHttpLocal });
+        if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
+        media = parsed.media;
+      }
+      state.current = makeItem(media, payload.title, actorName);
       state.mode = 'player';
       state.skipVotes.clear();
       state.playback.state = payload.autoplay ? 'playing' : 'paused';

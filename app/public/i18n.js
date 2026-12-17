@@ -851,6 +851,15 @@ const EN = {
   'Nenhum dispositivo conectado.': 'No connected devices.',
   online: 'online',
   offline: 'offline',
+  Android: 'Android',
+  'iPhone / iPad (iOS)': 'iPhone / iPad (iOS)',
+  Windows: 'Windows',
+  Linux: 'Linux',
+  macOS: 'macOS',
+  Jellyfin: 'Jellyfin',
+  'Nextcloud / WebDAV': 'Nextcloud / WebDAV',
+  Chave: 'Key',
+  'Navegador Desktop sincronizado': 'Desktop Browser synced',
 };
 
 export const LANGS = ['pt-BR', 'en'];

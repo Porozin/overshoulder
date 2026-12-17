@@ -2,14 +2,15 @@ import crypto from 'node:crypto';
 import { safeEqual } from './auth.js';
 
 const MAX_PENDING_REQUESTS = 100;
+const MAX_STORED_REQUESTS = 200;
 const DEVICES = new Set(['android', 'ios', 'windows', 'linux', 'macos']);
 
 export const buildConnectCommands = ({ publicUrl, key }) => ({
   linux: `sudo tailscale up --login-server ${publicUrl} --authkey ${key}`,
   windows: `tailscale up --login-server ${publicUrl} --authkey ${key}`,
   macos: `tailscale up --login-server ${publicUrl} --authkey ${key}`,
-  android: `No app Tailscale (Android): Configurações › Contas › Adicionar servidor personalizado (${publicUrl}) e use a chave: ${key}`,
-  ios: `No app Tailscale (iOS): Configurações › Use Custom Coordination Server (${publicUrl}) e use a chave: ${key}`,
+  android: `Tailscale (Android) › Custom Server: ${publicUrl} · Key: ${key}`,
+  ios: `Tailscale (iOS) › Custom Server: ${publicUrl} · Key: ${key}`,
 });
 
 export const createHeadscaleManager = ({
@@ -26,22 +27,48 @@ export const createHeadscaleManager = ({
 
   const isConfigured = () => Boolean(base && apiKey);
 
+  const pruneRequests = () => {
+    if (requests.size <= MAX_STORED_REQUESTS) return;
+    for (const [id, entry] of requests) {
+      if (entry.status !== 'pending') {
+        requests.delete(id);
+        if (requests.size <= MAX_STORED_REQUESTS) break;
+      }
+    }
+  };
+
   const hsFetch = async (path, options = {}) => {
     if (!isConfigured()) {
       return { ok: false, status: 503, error: 'Headscale não está configurado neste servidor.' };
     }
-    const res = await fetchImpl(`${base}${path}`, {
-      ...options,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        ...(options.headers ?? {}),
-      },
-    });
+    let res;
+    try {
+      res = await fetchImpl(`${base}${path}`, {
+        ...options,
+        signal: AbortSignal.timeout(8_000),
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(options.headers ?? {}),
+        },
+      });
+    } catch {
+      return { ok: false, status: 502, error: 'Não foi possível comunicar com o servidor Headscale.' };
+    }
     if (!res.ok) {
       return { ok: false, status: 502, error: 'Não foi possível comunicar com o servidor Headscale.' };
     }
     return { ok: true, data: await res.json() };
+  };
+
+  // Headscale 0.25+ exige o ID numérico do usuário em POST /api/v1/preauthkey
+  const resolveUserId = async () => {
+    if (/^\d+$/.test(String(defaultUser))) return String(defaultUser);
+    const res = await hsFetch(`/api/v1/user?name=${encodeURIComponent(defaultUser)}`, { method: 'GET' });
+    if (res.ok && Array.isArray(res.data?.users) && res.data.users.length > 0 && res.data.users[0].id !== undefined) {
+      return String(res.data.users[0].id);
+    }
+    return String(defaultUser);
   };
 
   const listNodes = async () => {
@@ -60,10 +87,11 @@ export const createHeadscaleManager = ({
   const createInviteKey = async ({ ttlHours = 24, reusable = false } = {}) => {
     const clampedHours = Math.max(1, Math.min(168, Number(ttlHours) || 24));
     const expiration = new Date(now() + clampedHours * 3600_000).toISOString();
+    const userId = await resolveUserId();
     const res = await hsFetch('/api/v1/preauthkey', {
       method: 'POST',
       body: JSON.stringify({
-        user: defaultUser,
+        user: userId,
         reusable: Boolean(reusable),
         ephemeral: false,
         expiration,
@@ -91,6 +119,7 @@ export const createHeadscaleManager = ({
       return { ok: false, status: 429, error: 'Muitas solicitações pendentes. Tente mais tarde.' };
     }
 
+    pruneRequests();
     const id = crypto.randomBytes(8).toString('hex');
     const secret = crypto.randomBytes(16).toString('base64url');
     const entry = {
@@ -136,6 +165,7 @@ export const createHeadscaleManager = ({
   const rejectAccessRequest = (requestId) => {
     const entry = requests.get(requestId);
     if (!entry) return { ok: false, status: 404, error: 'Solicitação não encontrada.' };
+    if (entry.status !== 'pending') return { ok: false, status: 400, error: 'Esta solicitação já foi decidida.' };
     entry.status = 'rejected';
     entry.invite = null;
     return { ok: true };

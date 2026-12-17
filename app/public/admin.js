@@ -580,10 +580,8 @@ const loadMesh = async () => {
   }
 };
 
-$('mesh-copy-link').addEventListener('click', async (e) => {
-  await copyText(`${location.origin}/mesh`);
-  e.target.textContent = t('Copiado!');
-  setTimeout(() => { e.target.textContent = t('Copiar link de solicitação (/mesh)'); }, 1800);
+$('mesh-copy-link').addEventListener('click', (e) => {
+  copyText(`${location.origin}/mesh`, e.currentTarget);
 });
 
 $('mesh-refresh').addEventListener('click', () => loadMesh());
@@ -598,9 +596,10 @@ $('mesh-invite-form').addEventListener('submit', (e) => {
         reusable: $('mesh-reusable').checked,
       });
       const text = [
-        `Chave: ${invite.key}`,
+        `${t('Chave')}: ${invite.key}`,
         `Linux:   ${invite.commands.linux}`,
         `Windows: ${invite.commands.windows}`,
+        `macOS:   ${invite.commands.macos}`,
         `Android: ${invite.commands.android}`,
         `iOS:     ${invite.commands.ios}`,
       ].join('\n');
@@ -612,12 +611,10 @@ $('mesh-invite-form').addEventListener('submit', (e) => {
   });
 });
 
-$('mesh-invite-copy').addEventListener('click', async (e) => {
+$('mesh-invite-copy').addEventListener('click', (e) => {
   const text = $('mesh-invite-cmd').textContent;
   if (!text) return;
-  await copyText(text);
-  e.target.textContent = t('Copiado!');
-  setTimeout(() => { e.target.textContent = t('Copiar instruções'); }, 1800);
+  copyText(text, e.currentTarget);
 });
 
 await Promise.all([loadUsers(), loadInvites(), loadFixedRooms(), loadMesh()]);

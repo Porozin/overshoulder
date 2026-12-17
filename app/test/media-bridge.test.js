@@ -101,6 +101,28 @@ test('parseWebDavPropfind extrai pastas e vídeos do Nextcloud e resolveStreamRe
   const traversal = bridge.resolveStreamRequest(source.id, '../segredo.mp4');
   assert.equal(traversal.ok, false);
 
+  const encodedTraversal = bridge.resolveStreamRequest(source.id, '%2e%2e/segredo.mp4');
+  assert.equal(encodedTraversal.ok, false);
+
+  const malformedPct = bridge.resolveStreamRequest(source.id, 'Filmes/50%ZZ.mp4');
+  assert.equal(malformedPct.ok, false);
+
+  const ssrfMeta = bridge.registerSource({
+    ownerId: 'u-1',
+    kind: 'webdav',
+    label: 'SSRF',
+    baseUrl: 'http://169.254.169.254/latest/meta-data',
+  });
+  assert.equal(ssrfMeta.ok, false);
+
+  const ssrfInternal = bridge.registerSource({
+    ownerId: 'u-1',
+    kind: 'jellyfin',
+    label: 'Headscale',
+    baseUrl: 'http://headscale:8080',
+  });
+  assert.equal(ssrfInternal.ok, false);
+
   const valid = bridge.resolveStreamRequest(source.id, 'Filmes/episodio01.mp4');
   assert.equal(valid.ok, true);
   assert.equal(valid.url, 'https://cloud.example.com/remote.php/dav/files/wally/Filmes/episodio01.mp4');

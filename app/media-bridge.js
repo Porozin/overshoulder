@@ -1,15 +1,34 @@
 import crypto from 'node:crypto';
 
-export const BRIDGE_KINDS = ['jellyfin', 'webdav', 'http'];
+export const BRIDGE_KINDS = ['jellyfin', 'webdav'];
 const PLAYABLE_EXT_RE = /\.(mp4|webm|mkv|m4v|ogv|ogg|m3u8|mp3|wav)$/i;
 const SAFE_JELLYFIN_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const BLOCKED_HOSTS = new Set(['headscale', 'livekit', 'metadata.google.internal']);
 
-const normalizeRelativePath = (rawPath) => {
+const isBlockedHost = (hostname) => {
+  const h = hostname.toLowerCase();
+  if (BLOCKED_HOSTS.has(h)) return true;
+  if (/^169\.254\./.test(h)) return true; // cloud metadata link-local
+  return false;
+};
+
+const safeDecode = (s) => {
+  try { return decodeURIComponent(s); } catch { return null; }
+};
+
+export const normalizeRelativePath = (rawPath) => {
   if (typeof rawPath !== 'string') return null;
   const cleaned = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
-  const segments = cleaned.split('/').filter(Boolean);
-  if (segments.some((s) => s === '.' || s === '..')) return null;
-  return segments.map((s) => encodeURIComponent(decodeURIComponent(s))).join('/');
+  if (!cleaned) return '';
+  const rawSegments = cleaned.split('/').filter(Boolean);
+  const out = [];
+  for (const seg of rawSegments) {
+    const decoded = safeDecode(seg);
+    if (decoded === null) return null;
+    if (decoded === '.' || decoded === '..' || decoded.includes('/') || decoded.includes('\\')) return null;
+    out.push(encodeURIComponent(decoded));
+  }
+  return out.join('/');
 };
 
 export const parseWebDavPropfind = (xml, currentHref = '/', basePath = '') => {
@@ -23,12 +42,16 @@ export const parseWebDavPropfind = (xml, currentHref = '/', basePath = '') => {
     const block = match[1];
     const hrefMatch = block.match(/<(?:\w+:)?href\b[^>]*>([\s\S]*?)<\/(?:\w+:)?href>/i);
     if (!hrefMatch) continue;
-    const href = hrefMatch[1].trim();
+    let href = hrefMatch[1].trim();
+    if (/^https?:\/\//i.test(href)) {
+      try { href = new URL(href).pathname; } catch { continue; }
+    }
     const normHref = href.replace(/\/+$/, '');
     if (normHref === normCurrent) continue;
 
     const isCollection = /<(?:\w+:)?collection\b/i.test(block) || href.endsWith('/');
-    const leaf = decodeURIComponent(normHref.split('/').filter(Boolean).pop() || '');
+    const rawLeaf = normHref.split('/').filter(Boolean).pop() || '';
+    const leaf = safeDecode(rawLeaf);
     if (!leaf) continue;
     if (!isCollection && !PLAYABLE_EXT_RE.test(leaf)) continue;
 
@@ -59,7 +82,7 @@ const authHeadersFor = (source) => {
   if (source.kind === 'jellyfin' && source.token) {
     return { 'X-Emby-Token': source.token };
   }
-  if ((source.kind === 'webdav' || source.kind === 'http') && source.username) {
+  if (source.kind === 'webdav' && source.username) {
     const encoded = Buffer.from(`${source.username}:${source.password ?? ''}`).toString('base64');
     return { Authorization: `Basic ${encoded}` };
   }
@@ -81,6 +104,9 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
     }
     if (!['https:', 'http:'].includes(parsed.protocol)) {
       return { ok: false, status: 400, error: 'Use HTTP ou HTTPS para a fonte de mídia.' };
+    }
+    if (parsed.username || parsed.password || parsed.search || parsed.hash || isBlockedHost(parsed.hostname)) {
+      return { ok: false, status: 400, error: 'Endereço da fonte inválido.' };
     }
 
     const id = crypto.randomBytes(8).toString('hex');
@@ -117,11 +143,20 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
 
     if (source.kind === 'jellyfin') {
       const q = new URLSearchParams({
-        Recursive: parentId ? 'false' : 'false',
+        Recursive: 'false',
         Fields: 'RunTimeTicks',
         ...(parentId && SAFE_JELLYFIN_ID_RE.test(parentId) ? { ParentId: parentId } : {}),
       });
-      const res = await fetchImpl(`${source.baseUrl}/Items?${q}`, { headers: authHeadersFor(source) });
+      let res;
+      try {
+        res = await fetchImpl(`${source.baseUrl}/Items?${q}`, {
+          headers: authHeadersFor(source),
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        return { ok: false, status: 502, error: 'Não foi possível consultar o servidor Jellyfin.' };
+      }
       if (!res.ok) return { ok: false, status: 502, error: 'Não foi possível consultar o servidor Jellyfin.' };
       const data = await res.json();
       const items = (data.Items ?? []).map((item) => ({
@@ -137,10 +172,17 @@ export const createMediaBridge = ({ fetchImpl = fetch } = {}) => {
       const safePath = normalizeRelativePath(relPath);
       if (safePath === null) return { ok: false, status: 400, error: 'Caminho inválido.' };
       const targetUrl = safePath ? `${source.baseUrl}/${safePath}` : `${source.baseUrl}/`;
-      const res = await fetchImpl(targetUrl, {
-        method: 'PROPFIND',
-        headers: { ...authHeadersFor(source), Depth: '1' },
-      });
+      let res;
+      try {
+        res = await fetchImpl(targetUrl, {
+          method: 'PROPFIND',
+          headers: { ...authHeadersFor(source), Depth: '1' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        return { ok: false, status: 502, error: 'Não foi possível listar o servidor WebDAV/Nextcloud.' };
+      }
       if (!res.ok) return { ok: false, status: 502, error: 'Não foi possível listar o servidor WebDAV/Nextcloud.' };
       const xml = await res.text();
       return { ok: true, items: parseWebDavPropfind(xml, new URL(targetUrl).pathname, new URL(source.baseUrl).pathname) };

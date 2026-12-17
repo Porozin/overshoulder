@@ -53,7 +53,13 @@ export const mountBridgeExplorer = ({ openBtn, dialog, onPickMedia, toast }) => 
 
   const buildBridgeUri = (source, item) => {
     const rawId = source.kind === 'jellyfin' ? item.id : item.id.replace(/^\/+/, '');
-    const encoded = rawId.split('/').filter(Boolean).map((s) => encodeURIComponent(decodeURIComponent(s))).join('/');
+    const encoded = rawId
+      .split('/')
+      .filter(Boolean)
+      .map((s) => {
+        try { return encodeURIComponent(decodeURIComponent(s)); } catch { return encodeURIComponent(s); }
+      })
+      .join('/');
     return `bridge://${source.id}/${encoded}`;
   };
 

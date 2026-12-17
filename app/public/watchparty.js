@@ -134,6 +134,8 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     if (statusEl) {
       if (!snapshot?.current) {
         statusEl.textContent = t('Aguardando vídeo');
+      } else if (snapshot.current.provider === 'external') {
+        statusEl.textContent = t('Navegador Desktop sincronizado');
       } else if (!isPlayableProvider(snapshot.current.provider)) {
         statusEl.textContent = t('Provedor em breve (use MP4/WebM por enquanto)');
       } else {
@@ -162,6 +164,7 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
     const prevUrl = snapshot?.current?.url ?? null;
     snapshot = nextSnap;
     renderControls();
+    window.postMessage({ source: 'overshoulder-room', type: 'watchparty-snapshot', payload: snapshot }, '*');
 
     const current = snapshot.current;
     if (!current || !isPlayableProvider(current.provider)) {
@@ -197,10 +200,23 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
 
   // Ponte bidirecional com o App Desktop (navegador interno Netflix/MUBI/YouTube/Jellyfin)
   const onDesktopMessage = (event) => {
+    if (event.source !== window) return;
     const msg = event.data;
     if (!msg || msg.source !== 'overshoulder-desktop' || msg.type !== 'video-event') return;
     if (!canControl() || isApplyingRemote) return;
     const p = msg.payload ?? {};
+    if (!snapshot?.current || (p.url && snapshot.current.provider === 'external' && snapshot.current.url !== p.url)) {
+      if (p.url) {
+        dispatchAction('load', {
+          external: true,
+          url: p.url,
+          title: p.title || p.url,
+          positionSec: p.currentTime || 0,
+          autoplay: !p.paused,
+        });
+        return;
+      }
+    }
     if (p.event === 'play') dispatchAction('play', { positionSec: p.currentTime });
     else if (p.event === 'pause') dispatchAction('pause', { positionSec: p.currentTime });
     else if (p.event === 'seeked') dispatchAction('seek', { positionSec: p.currentTime });
@@ -216,7 +232,6 @@ export const mountWatchParty = ({ room, token, isHost, toast, elements }) => {
       const raw = await reader.readAll();
       const parsed = JSON.parse(raw);
       applySnapshot(parsed);
-      window.postMessage({ source: 'overshoulder-room', type: 'watchparty-snapshot', payload: parsed }, '*');
     } catch {}
   });
 

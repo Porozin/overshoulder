@@ -54,9 +54,11 @@ const startPolling = (pending) => {
         clearPending();
         showSection('rejected');
       }
-    } catch {
-      clearPending();
-      showSection('form');
+    } catch (err) {
+      if (err?.status === 404) {
+        clearPending();
+        showSection('form');
+      }
     }
   };
 
@@ -95,19 +97,15 @@ $('mesh-retry').addEventListener('click', () => {
   showSection('form');
 });
 
-$('mesh-copy-cmd').addEventListener('click', async (e) => {
+$('mesh-copy-cmd').addEventListener('click', (e) => {
   const text = $('mesh-command').textContent;
   if (!text) return;
-  await copyText(text);
-  e.target.textContent = t('Copiado!');
-  setTimeout(() => { e.target.textContent = t('Copiar comando / instruções'); }, 1800);
+  copyText(text, e.currentTarget);
 });
 
-$('mesh-copy-key').addEventListener('click', async (e) => {
+$('mesh-copy-key').addEventListener('click', (e) => {
   if (!currentInvite?.key) return;
-  await copyText(currentInvite.key);
-  e.target.textContent = t('Copiado!');
-  setTimeout(() => { e.target.textContent = t('Copiar só a chave'); }, 1800);
+  copyText(currentInvite.key, e.currentTarget);
 });
 
 const saved = loadPending();

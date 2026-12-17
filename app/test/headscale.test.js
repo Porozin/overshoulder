@@ -6,6 +6,9 @@ test('fluxo completo de solicitação -> aprovação -> poll gera preauthkey Hea
   let lastRequest = null;
   const fakeFetch = async (url, opts) => {
     lastRequest = { url, opts };
+    if (url.includes('/api/v1/user')) {
+      return { ok: true, json: async () => ({ users: [{ id: '1', name: 'watchparty' }] }) };
+    }
     return {
       ok: true,
       json: async () => ({
@@ -50,6 +53,10 @@ test('fluxo completo de solicitação -> aprovação -> poll gera preauthkey Hea
   assert.equal(after.status, 'approved');
   assert.equal(after.invite.key, 'hskey-abc123');
   assert.ok(after.invite.commands.android.includes('https://mesh.meuservidor.com'));
+
+  // Rejeitar após aprovado deve ser recusado
+  const cantReject = hs.rejectAccessRequest(submitted.request.id);
+  assert.equal(cantReject.ok, false);
 });
 
 test('rejeitar solicitação bloqueia geração de chave e retorna rejected no poll', () => {

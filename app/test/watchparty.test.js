@@ -195,3 +195,27 @@ test('fila compartilhada inicia o primeiro vídeo e avança para o próximo com 
   assert.equal(next.snapshot.queue.length, 0);
   assert.equal(next.snapshot.playback.positionSec, 0);
 });
+
+test('modo external do App Desktop permite sincronizar sites como Netflix e MUBI', () => {
+  const state = createWatchPartyState({ now: () => 1_000 });
+  const loaded = applyWatchPartyAction(state, {
+    action: 'load',
+    isHost: true,
+    actorId: 'h-1',
+    payload: { external: true, url: 'https://www.netflix.com/watch/12345', title: 'Filme Netflix', positionSec: 10, autoplay: true },
+    now: 1_000,
+  });
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.snapshot.current.provider, 'external');
+  assert.equal(loaded.snapshot.playback.state, 'playing');
+
+  const paused = applyWatchPartyAction(state, {
+    action: 'pause',
+    isHost: true,
+    actorId: 'h-1',
+    payload: { positionSec: 25 },
+    now: 5_000,
+  });
+  assert.equal(paused.ok, true);
+  assert.equal(paused.snapshot.playback.positionSec, 25);
+});
